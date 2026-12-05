@@ -82,6 +82,10 @@ The dashboard moves to `http://<mini-pc-ip>:4466`, with a new token (the cluster
 
 ## Gotchas
 
+- **Frigate stays on the laptop** (it needs the GPU; nodeSelector gpu=true + toleration). Its data at `/srv/frigate` is on its own LV,
+  outside `/var/lib/rancher`, so `k3s-uninstall.sh` doesn't touch recordings or the face library. Recreate the `frigate-cameras`
+  Secret on the new cluster before `kubectl apply -k k8s/apps/frigate`.
+
 - `node-label` / `node-taint` in the k3s config apply **only at first registration**. To change them later, use
   `kubectl label` / `kubectl taint`, not the config file.
 - Agents join via the server's **Tailscale IP**, which stays stable even if DHCP changes. Pod-to-pod traffic (flannel vxlan, UDP 8472)

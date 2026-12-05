@@ -139,6 +139,19 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
 - The `helm-install-dcgm-exporter` job hung on `helm repo update` once and restarted; the second try worked (same as Headlamp).
 - Real RAM ~1.4 GiB, not the estimated 0.7–1 GiB.
 
+## 13. CCTV prep: GPU time-slicing, Frigate storage and model
+
+- Device plugin time-slicing (`k8s/system/nvidia-device-plugin-config.yaml`, mounted through the kustomize patch): `nvidia.com/gpu: 4`. Smoke test passes.
+- Disk: the NVMe is 477 GB but `/` is a 100 GB LV; ~374 GB of `ubuntu-vg` is unallocated. `scripts/06-frigate-storage.sh` makes a 250 GB LV at `/srv/frigate`.
+- `scripts/07-frigate-model.sh`: YOLOv9-s 320 ONNX export (Frigate 0.18.3 docs procedure, now in `docs/data/object_detectors_models.yaml`).
+  The log shows `RuntimeError: No Adapter To Version $17 for Resize`, but it's harmless: the exporter falls back and reports `export success`.
+- `k8s/apps/frigate/` written, not applied (needs camera details).
+
+**Gotchas**
+
+- Frigate 0.18.3 disables go2rtc's `${VAR}` expansion in stream sources; use Frigate's `{FRIGATE_*}` substitution for RTSP credentials.
+- NVDEC needs `NVIDIA_DRIVER_CAPABILITIES` to include `video`; set explicitly on the Frigate container.
+
 ## Notes
 
 - Staying on 24.04 LTS for now; ignoring the `do-release-upgrade` prompt for 26.04 until NVIDIA/CUDA support is confirmed there.

@@ -1,0 +1,16 @@
+# NVIDIA device plugin config: time-slicing.
+# The node advertises nvidia.com/gpu: 4 (four shares of the same RTX 3050), so Frigate, the smoke test
+# and future GPU apps can run side by side. No memory isolation: all shares use the same 4 GB VRAM.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nvidia-device-plugin-config
+  namespace: kube-system
+data:
+  config.yaml: |
+    version: v1
+    sharing:
+      timeSlicing:
+        resources:
+          - name: nvidia.com/gpu
+            replicas: 4

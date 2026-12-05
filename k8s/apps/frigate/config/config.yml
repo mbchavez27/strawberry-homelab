@@ -1,0 +1,86 @@
+# Frigate 0.18 config. Source of truth is git: copied into /config on every pod start,
+# so changes made in Frigate's UI config editor are overwritten on restart. Edit here and re-apply instead.
+# Secrets: {FRIGATE_RTSP_USER} / {FRIGATE_RTSP_PASSWORD} come from the frigate-cameras Secret.
+
+mqtt:
+  enabled: false
+
+tls:
+  enabled: false          # Tailscale already encrypts; avoids self-signed cert warnings
+
+auth:
+  enabled: true           # first admin password is printed once in the pod logs
+
+ffmpeg:
+  hwaccel_args: preset-nvidia   # NVDEC decode on the RTX 3050
+
+# YOLOv9-s 320 px exported by scripts/07-frigate-model.sh. Runs on the GPU via the -tensorrt image.
+detectors:
+  onnx:
+    type: onnx
+
+model:
+  model_type: yolo-generic
+  width: 320
+  height: 320
+  input_tensor: nchw
+  input_dtype: float
+  path: /config/model_cache/yolo.onnx
+  labelmap_path: /labelmap/coco-80.txt
+
+objects:
+  track: [person, car, dog, cat]
+
+# Disk: 1080p is ~43 GB/day/camera continuous, so keep motion only (7 d) and events longer (14 d).
+# Frigate also deletes the oldest recordings itself if /media runs low.
+record:
+  enabled: true
+  continuous:
+    days: 0
+  motion:
+    days: 7
+  alerts:
+    retain:
+      days: 14
+      mode: motion
+  detections:
+    retain:
+      days: 14
+      mode: motion
+
+snapshots:
+  enabled: true
+  retain:
+    default: 14
+
+face_recognition:
+  enabled: true
+  model_size: large       # large = GPU; small = CPU
+
+# One restream per camera: main (high-res) for recording, sub (low-res) for detection.
+# RTSP paths by brand (replace in both streams):
+#   Tapo:              /stream1 (main)                      /stream2 (sub)
+#   Reolink:           /h264Preview_01_main                 /h264Preview_01_sub
+#   Hikvision:         /Streaming/Channels/101              /Streaming/Channels/102
+#   Dahua / Imou:      /cam/realmonitor?channel=1&subtype=0 /cam/realmonitor?channel=1&subtype=1
+# TODO(cameras): fill in IPs + paths, add cam2 by copying cam1.
+go2rtc:
+  streams:
+    cam1:
+      - rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@CAM1_IP:554/MAIN_PATH
+    cam1_sub:
+      - rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@CAM1_IP:554/SUB_PATH
+
+cameras:
+  cam1:
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/cam1
+          input_args: preset-rtsp-restream
+          roles: [record]
+        - path: rtsp://127.0.0.1:8554/cam1_sub
+          input_args: preset-rtsp-restream
+          roles: [detect]
+    detect:
+      enabled: true
+      fps: 5

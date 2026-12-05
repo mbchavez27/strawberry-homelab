@@ -15,7 +15,7 @@ Built to scale out: a future mini PC becomes the control plane and this laptop a
 | Network | Wi-Fi `wlp3s0` (DHCP on the Nova mesh, 192.168.5.0/24); Ethernet `eno1` as fallback |
 | Remote access | SSH (key-only, password auth disabled) + Tailscale |
 | Containers | Docker + NVIDIA Container Toolkit 1.20.2 (CDI) |
-| Kubernetes | k3s v1.37.3+k3s1 (single node, containerd 2.3.7, default runtime `nvidia`), NVIDIA device plugin v0.20.2 |
+| Kubernetes | k3s v1.37.3+k3s1 (single node, containerd 2.3.7, default runtime `nvidia`), NVIDIA device plugin v0.20.2, GPU time-sliced into 4 shares (`nvidia.com/gpu: 4`, shared 4 GB VRAM) |
 
 ## Architecture
 
@@ -153,6 +153,32 @@ Services not deployed yet (MinIO, MLflow, AI platform) sit in a "Planned" group.
   Don't set a "Home dashboard" under Grafana's Preferences: a preference saved there overrides the git setting.
 - Prometheus UI (not exposed): `kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090` → http://localhost:9090.
 
+## CCTV: Frigate (in progress)
+
+[Frigate](https://frigate.video) 0.18.3 NVR with GPU object detection (YOLOv9-s on the RTX 3050), NVDEC decoding and built-in **face recognition**.
+Manifests are ready in [k8s/apps/frigate/](k8s/apps/frigate/); **not deployed yet** (waiting on camera details).
+
+| Piece | Where |
+|---|---|
+| Recordings, clips, snapshots, face library | dedicated 250 GB LV at `/srv/frigate` ([scripts/06-frigate-storage.sh](scripts/06-frigate-storage.sh)), outside k3s dirs |
+| Detection model | [scripts/07-frigate-model.sh](scripts/07-frigate-model.sh) → `/srv/frigate/config/model_cache/yolo.onnx` |
+| Config | [k8s/apps/frigate/config/config.yml](k8s/apps/frigate/config/config.yml); git wins, copied in on every start |
+| Camera credentials | Secret `frigate/frigate-cameras` (by hand, never in git) |
+| UI | `http://<node-ip>:8971` (login; first admin password is in the pod logs) |
+| Retention | motion recordings 7 days, alerts/detections + snapshots 14 days |
+
+Bring-up order:
+```bash
+sudo ./scripts/06-frigate-storage.sh
+./scripts/07-frigate-model.sh
+kubectl create namespace frigate
+kubectl -n frigate create secret generic frigate-cameras \
+  --from-literal=FRIGATE_RTSP_USER=<user> --from-literal=FRIGATE_RTSP_PASSWORD=<password>
+# fill in camera IPs/paths in config/config.yml, then:
+kubectl apply -k k8s/apps/frigate
+kubectl -n frigate logs deploy/frigate | grep -i password   # first admin password
+```
+
 ## Status
 
 - [x] Network (netplan, Wi-Fi)
@@ -169,7 +195,8 @@ Services not deployed yet (MinIO, MLflow, AI platform) sit in a "Planned" group.
 - [x] Homepage landing page (`http://<node-ip>`)
 - [x] Monitoring: Prometheus + Grafana + GPU exporter (`http://<node-ip>:3000`)
 - [ ] Grafana alerts to a phone/chat contact point
-- [ ] CCTV face recognition service
+- [x] GPU time-slicing (4 shares) so Frigate, tests and future AI apps can share the GPU
+- [ ] CCTV face recognition (Frigate): manifests, storage script and model ready; waiting on camera details
 - [ ] Research-team dashboard
 - [ ] Mini PC as control plane, laptop as GPU-only agent ([runbook](docs/runbooks/add-mini-pc-control-plane.md) ready, mini PC not bought yet)
 
@@ -191,6 +218,8 @@ sudo ./scripts/02-nvidia-driver.sh      # reboots
 sudo ./scripts/03-docker-gpu.sh
 sudo ./scripts/04-tailscale.sh
 sudo ./scripts/05-k3s.sh               # role "single": k3s + NVIDIA device plugin + GPU smoke test
+sudo ./scripts/06-frigate-storage.sh   # 250 GB LV at /srv/frigate for CCTV
+./scripts/07-frigate-model.sh          # YOLOv9 ONNX model for Frigate (Docker, no sudo)
 ```
 
 `05-k3s.sh` roles (k3s config = the listed parts of `config/k3s/` concatenated into `/etc/rancher/k3s/config.yaml`):

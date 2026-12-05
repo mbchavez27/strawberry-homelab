@@ -1,0 +1,27 @@
+# UI on :8971 via k3s servicelb (LAN + Tailscale), login required.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frigate
+  namespace: frigate
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: frigate
+  ports:
+    - { name: ui, port: 8971, targetPort: ui }
+---
+# Unauthenticated port, cluster-internal only: Prometheus metrics and Homepage status.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frigate-internal
+  namespace: frigate
+  labels:
+    app.kubernetes.io/name: frigate
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: frigate
+  ports:
+    - { name: internal, port: 5000, targetPort: internal }

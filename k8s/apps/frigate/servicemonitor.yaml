@@ -1,0 +1,14 @@
+# Prometheus scrapes Frigate's /api/metrics (camera fps, detector inference time, storage).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: frigate
+  namespace: frigate
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: frigate
+  endpoints:
+    - port: internal
+      path: /api/metrics
+      interval: 30s

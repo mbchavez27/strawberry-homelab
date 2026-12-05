@@ -1,9 +1,11 @@
 # kubectl apply -k k8s/system
-# Keeps the vendored NVIDIA manifest unmodified; restricts it to GPU nodes.
+# Keeps the vendored NVIDIA manifest unmodified. Patches: run only on GPU nodes (gpu=true),
+# and load the time-slicing config (nvidia-device-plugin-config.yaml).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - nvidia-device-plugin.yaml
+  - nvidia-device-plugin-config.yaml
 patches:
   - target:
       kind: DaemonSet
@@ -13,3 +15,20 @@ patches:
         path: /spec/template/spec/nodeSelector
         value:
           gpu: "true"
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: CONFIG_FILE
+          value: /etc/nvidia-device-plugin/config.yaml
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value:
+          name: plugin-config
+          mountPath: /etc/nvidia-device-plugin
+          readOnly: true
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: plugin-config
+          configMap:
+            name: nvidia-device-plugin-config
