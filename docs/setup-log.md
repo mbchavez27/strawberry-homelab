@@ -71,7 +71,7 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
 ## 8. k3s + GPU
 
 - `sudo ./scripts/05-k3s.sh`: single-server k3s from the `stable` channel (v1.37.3+k3s1 at time of writing),
-  config from `config/k3s/` (now split by role, see §9; (Traefik disabled, `default-runtime: nvidia`, tls-san = hostname + Tailscale IP)).
+  config from `config/k3s/` (Traefik disabled, `default-runtime: nvidia`, tls-san = hostname + Tailscale IP; split by role since §9).
 - Applies the NVIDIA device plugin (`k8s/system/nvidia-device-plugin.yaml`, vendored v0.20.2), waits for
   `nvidia.com/gpu: 1` on the node, then runs `k8s/tests/gpu-smoke-test.yaml` (`nvidia-smi` in a pod).
 - kubeconfig is copied to `~/.kube/config`. From the Mac: copy it and change `server:` to `https://<tailscale-ip>:6443`.
