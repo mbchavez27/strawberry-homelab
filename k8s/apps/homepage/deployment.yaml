@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homepage
+  namespace: homepage
+  labels:
+    app.kubernetes.io/name: homepage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: homepage
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: homepage
+    spec:
+      serviceAccountName: homepage
+      automountServiceAccountToken: true
+      containers:
+        - name: homepage
+          image: ghcr.io/gethomepage/homepage:v2.9.1
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            # Host headers Homepage will answer to (port 80, so no :port suffix).
+            - name: HOMEPAGE_ALLOWED_HOSTS
+              value: "100.111.95.48,192.168.5.116,maxysstrawberry-gpu-cluster,localhost:3000"
+          readinessProbe:
+            httpGet:
+              path: /api/healthcheck
+              port: http
+              # The probe's default Host is the pod IP, which host validation rejects (400).
+              httpHeaders:
+                - name: Host
+                  value: localhost:3000
+            initialDelaySeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - { name: config, mountPath: /app/config/settings.yaml,   subPath: settings.yaml }
+            - { name: config, mountPath: /app/config/services.yaml,   subPath: services.yaml }
+            - { name: config, mountPath: /app/config/widgets.yaml,    subPath: widgets.yaml }
+            - { name: config, mountPath: /app/config/bookmarks.yaml,  subPath: bookmarks.yaml }
+            - { name: config, mountPath: /app/config/kubernetes.yaml, subPath: kubernetes.yaml }
+            - { name: config, mountPath: /app/config/docker.yaml,     subPath: docker.yaml }
+            - { name: logs,   mountPath: /app/config/logs }
+      volumes:
+        - name: config
+          configMap:
+            name: homepage-config
+        - name: logs
+          emptyDir: {}

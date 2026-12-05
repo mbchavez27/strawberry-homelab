@@ -1,0 +1,14 @@
+# k3s servicelb binds :80 on every node IP (LAN + Tailscale). Port 80 is free since Traefik is disabled.
+apiVersion: v1
+kind: Service
+metadata:
+  name: homepage
+  namespace: homepage
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: homepage
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

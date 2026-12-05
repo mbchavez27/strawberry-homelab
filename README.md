@@ -51,6 +51,9 @@ flowchart LR
                     dp["nvidia-device-plugin<br/>nodeSelector gpu=true<br/>nvidia.com/gpu: 1"]
                     core["coredns · metrics-server<br/>local-path-provisioner"]
                 end
+                subgraph hp["homepage ns"]
+                    homepage["Homepage landing page<br/>LoadBalancer :80"]
+                end
                 subgraph hl["headlamp ns"]
                     headlamp["Headlamp dashboard<br/>LoadBalancer :4466"]
                 end
@@ -66,8 +69,11 @@ flowchart LR
     mac -- "SSH / kubectl" --> ts --> tsd
     tsd --> sshd
     tsd --> api
-    mac -- "browser :4466" --> ts
+    mac -- "browser :80 / :4466" --> ts
+    tsd --> homepage
     tsd --> headlamp
+    homepage -. "link + status" .-> headlamp
+    homepage -- "read-only SA" --> api
     headlamp -- "your token" --> api
     mac -. "git push" .-> gh
     srv -. "git pull" .-> gh
@@ -83,7 +89,21 @@ flowchart LR
     classDef planned stroke-dasharray: 5 5,color:#888
 ```
 
-## Dashboard
+## Dashboards
+
+### Homepage: start here
+
+**http://100.111.95.48** (Tailscale) or **http://192.168.5.116** (home Wi-Fi). [Homepage](https://gethomepage.dev) is the landing page:
+live cluster/node CPU and memory, a tile for every service with its pod status, and bookmarks.
+Services not deployed yet (Grafana, MinIO, MLflow, AI platform) sit in a "Planned" group.
+
+- Manifests: [k8s/apps/homepage/](k8s/apps/homepage/). Image pinned to v2.9.1, with read-only cluster access.
+- **Adding a service:** add a block to [k8s/apps/homepage/config/services.yaml](k8s/apps/homepage/config/services.yaml)
+  (`href` with the Tailscale IP, plus `namespace` and `app` for live status), then `kubectl apply -k k8s/apps/homepage`.
+  The ConfigMap is hash-named, so the pod restarts with the new config automatically.
+- If you open it by a new hostname or IP, add that to `HOMEPAGE_ALLOWED_HOSTS` in `deployment.yaml`; otherwise Homepage returns 400.
+
+### Headlamp: Kubernetes dashboard
 
 [Headlamp](https://headlamp.dev) (kubernetes-sigs) shows nodes, pods, configs, logs and CPU/memory. The old Kubernetes Dashboard is archived.
 
@@ -107,6 +127,7 @@ flowchart LR
 - [x] k3s + NVIDIA device plugin (GPU verified in a pod)
 - [x] GPU node labelled `gpu=true`, device plugin limited to GPU nodes (multi-node ready)
 - [x] Headlamp dashboard (`http://<node-ip>:4466`)
+- [x] Homepage landing page (`http://<node-ip>`)
 - [ ] CCTV face recognition service
 - [ ] Research-team dashboard
 - [ ] Mini PC as control plane, laptop as GPU-only agent ([runbook](docs/runbooks/add-mini-pc-control-plane.md) ready, mini PC not bought yet)

@@ -1,0 +1,26 @@
+# Add a service: copy a block, set href (Tailscale IP) + namespace/app for live pod status,
+# then: kubectl apply -k k8s/apps/homepage
+# `app` matches the pod label app.kubernetes.io/name.
+- Cluster:
+    - Headlamp:
+        icon: headlamp.png
+        href: http://100.111.95.48:4466
+        description: Kubernetes dashboard (nodes, pods, logs, configs)
+        namespace: headlamp
+        app: headlamp
+        siteMonitor: http://headlamp.headlamp.svc.cluster.local:4466
+
+# Not deployed yet. Move into "Cluster" (or a new group) with href/namespace/app when they are.
+- Planned:
+    - Grafana:
+        icon: grafana.png
+        description: Planned · metrics + GPU dashboards
+    - MinIO:
+        icon: minio.png
+        description: Planned · S3 object storage
+    - MLflow:
+        icon: mlflow.png
+        description: Planned · experiment tracking
+    - AI platform:
+        icon: mdi-robot-outline
+        description: Planned

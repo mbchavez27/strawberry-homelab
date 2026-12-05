@@ -59,12 +59,16 @@ kubectl get nodes -L gpu                 # laptop Ready, gpu=true
 kubectl describe node maxysstrawberry-gpu-cluster | grep Taints   # nvidia.com/gpu=present:NoSchedule
 ./scripts/k3s-gpu-smoke-test.sh          # nvidia-smi from a pod on the laptop
 kubectl apply -k k8s/apps/headlamp       # dashboard (lands on the mini PC: no GPU toleration)
+kubectl apply -k k8s/apps/homepage       # landing page; first update the IPs (below)
 kubectl apply -k k8s/...                 # re-apply other workloads (or bootstrap Flux)
 ```
 
 Restore any backed-up volume data into the new storage location.
 
 ## 5. Mac
+
+Homepage: replace `100.111.95.48` / `192.168.5.116` with the mini PC's IPs in `k8s/apps/homepage/config/services.yaml`
+and in `HOMEPAGE_ALLOWED_HOSTS` (`deployment.yaml`), then re-apply.
 
 The dashboard moves to `http://<mini-pc-ip>:4466`, with a new token (the cluster is new). Copy `~/.kube/config` from the mini PC and change `server:` to `https://<mini-pc-tailscale-ip>:6443`.
 

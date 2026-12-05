@@ -1,0 +1,7 @@
+- Homelab:
+    - GitHub repo:
+        - abbr: GH
+          href: https://github.com/mbchavez27/strawberry-homelab
+    - Tailscale admin:
+        - abbr: TS
+          href: https://login.tailscale.com/admin/machines

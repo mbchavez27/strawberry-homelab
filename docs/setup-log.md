@@ -108,6 +108,19 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
 - The first `helm-install-headlamp` attempt timed out fetching the repo index (`context deadline exceeded`). The job retried by itself and succeeded.
   Pod egress tested fine right after, so it was transient. If it repeats, check `kubectl -n kube-system logs job/helm-install-headlamp`.
 
+## 11. Homepage landing page
+
+- `kubectl apply -k k8s/apps/homepage`: plain manifests (Namespace, read-only ClusterRole, Deployment v2.9.1, LoadBalancer :80 → 3000),
+  with config files fed in by a kustomize `configMapGenerator`.
+- Widgets: kubernetes (cluster + node CPU/mem via metrics-server) and datetime. Services: Headlamp (live pod status), plus Grafana / MinIO /
+  MLflow / AI platform as "Planned".
+
+**Gotchas**
+
+- Homepage validates the Host header against `HOMEPAGE_ALLOWED_HOSTS` and returns 400 otherwise. The kubelet readiness probe sends the
+  **pod IP** as Host, so the pod never went Ready. Fix: probe `httpHeaders: Host: localhost:3000`.
+- No NVIDIA GPU widget in Homepage; GPU utilisation comes with Grafana + the DCGM exporter.
+
 ## Notes
 
 - Staying on 24.04 LTS for now; ignoring the `do-release-upgrade` prompt for 26.04 until NVIDIA/CUDA support is confirmed there.
