@@ -32,7 +32,7 @@ Planned uses: family CCTV face recognition (GPU), a research-team dashboard, and
 ## Layout
 
 ```
-docs/       setup log and troubleshooting notes
+docs/       setup log, troubleshooting notes, per-session logs (docs/sessions/)
 config/     config files as deployed (secrets replaced with placeholders)
 scripts/    idempotent setup scripts, run in order
 ```
@@ -47,4 +47,10 @@ sudo ./scripts/03-docker-gpu.sh
 sudo ./scripts/04-tailscale.sh
 ```
 
-See [docs/setup-log.md](docs/setup-log.md) for the full walkthrough and the problems hit along the way.
+See [docs/setup-log.md](docs/setup-log.md) for the full walkthrough and the problems hit along the way,
+and [docs/sessions/](docs/sessions/) for per-session logs.
+
+## Scope
+
+This repo is infrastructure only: scripts, configs, k8s manifests, compose files, docs.
+Application code lives in its own repos and is deployed here as container images.
