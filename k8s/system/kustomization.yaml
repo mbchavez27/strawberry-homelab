@@ -1,0 +1,15 @@
+# kubectl apply -k k8s/system
+# Keeps the vendored NVIDIA manifest unmodified; restricts it to GPU nodes.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - nvidia-device-plugin.yaml
+patches:
+  - target:
+      kind: DaemonSet
+      name: nvidia-device-plugin-daemonset
+    patch: |-
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          gpu: "true"

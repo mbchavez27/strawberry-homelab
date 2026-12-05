@@ -71,7 +71,7 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
 ## 8. k3s + GPU
 
 - `sudo ./scripts/05-k3s.sh`: single-server k3s from the `stable` channel (v1.37.3+k3s1 at time of writing),
-  config from `config/k3s/config.yaml` (Traefik disabled, `default-runtime: nvidia`, tls-san = hostname + Tailscale IP).
+  config from `config/k3s/` (now split by role, see §9; (Traefik disabled, `default-runtime: nvidia`, tls-san = hostname + Tailscale IP)).
 - Applies the NVIDIA device plugin (`k8s/system/nvidia-device-plugin.yaml`, vendored v0.20.2), waits for
   `nvidia.com/gpu: 1` on the node, then runs `k8s/tests/gpu-smoke-test.yaml` (`nvidia-smi` in a pod).
 - kubeconfig is copied to `~/.kube/config`. From the Mac: copy it and change `server:` to `https://<tailscale-ip>:6443`.
@@ -86,6 +86,15 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
   It also reads `/etc/rancher/k3s/config.yaml`, so that file is 0644 (no secrets in it) to avoid permission warnings.
 - k3s auto-creates RuntimeClasses (`nvidia`, `nvidia-experimental`, wasm ones); not needed since nvidia is the default.
 - If ufw is active, the script allows 6443 on `tailscale0` and the pod/service CIDRs (10.42/16, 10.43/16).
+
+## 9. Multi-node prep (mini PC later)
+
+- `config/k3s/` split by role: `common.yaml` (server), `gpu.yaml` (nvidia runtime + `gpu=true` label), `gpu-agent-taint.yaml`.
+- `05-k3s.sh [single|server|gpu-agent]`; `single` reproduces today's setup. GPU check moved to `scripts/k3s-gpu-smoke-test.sh`.
+- Device plugin applied with `kubectl apply -k k8s/system` (kustomize patch adds `nodeSelector: gpu=true`; vendored file unmodified).
+- Live: node labelled `gpu=true`, plugin re-applied, smoke test passed. The live `/etc/rancher/k3s/config.yaml` is still the
+  pre-split one (no `node-label`), which is equivalent since the label was set with kubectl.
+- Runbook for the move: `docs/runbooks/add-mini-pc-control-plane.md` (`server` / `gpu-agent` roles not run yet).
 
 ## Notes
 

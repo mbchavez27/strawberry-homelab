@@ -1,5 +1,5 @@
 # Vendored from NVIDIA/k8s-device-plugin v0.20.2, deployments/static/nvidia-device-plugin.yml (unmodified).
-# Relies on k3s default-runtime: nvidia (config/k3s/config.yaml).
+# Applied through kustomization.yaml (adds nodeSelector gpu=true). Relies on k3s default-runtime: nvidia (config/k3s/gpu.yaml).
 # Copyright (c) 2019, NVIDIA CORPORATION.  All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");

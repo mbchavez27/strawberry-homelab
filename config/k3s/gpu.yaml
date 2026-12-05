@@ -1,0 +1,9 @@
+# GPU node settings (roles: single, gpu-agent).
+# k3s detects /usr/bin/nvidia-container-runtime at startup and registers it
+# with its embedded containerd. Making it the default means GPU pods (and the
+# device plugin, which needs NVML) work without a runtimeClassName.
+default-runtime: nvidia
+
+# Applied only when the node first registers. Change later with kubectl label.
+node-label:
+  - gpu=true

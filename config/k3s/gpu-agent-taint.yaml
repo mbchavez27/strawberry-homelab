@@ -1,0 +1,6 @@
+# GPU agent only (role: gpu-agent), once a separate control-plane node exists.
+# Keeps everything except GPU workloads off the laptop. GPU pods need:
+#   tolerations: [{key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}]
+# Applied only when the node first registers. Change later with kubectl taint.
+node-taint:
+  - nvidia.com/gpu=present:NoSchedule

@@ -1,7 +1,8 @@
 # strawberry-homelab
 
 Single-node GPU homelab on an ASUS TUF laptop running Ubuntu Server 24.04 LTS.
-Planned uses: family CCTV face recognition (GPU), a research-team dashboard, and a Kubernetes (k3s) cluster later.
+Planned uses: family CCTV face recognition (GPU) and a research-team dashboard, on k3s.
+Built to scale out: a future mini PC becomes the control plane and this laptop a GPU-only worker (see [Scaling](#scaling-mini-pc-as-control-plane)).
 
 ## Node
 
@@ -31,7 +32,7 @@ flowchart LR
     end
 
     subgraph lan["Home LAN: Nova mesh, 192.168.5.0/24"]
-        subgraph srv["maxysstrawberry-gpu-cluster: Ubuntu 24.04, ASUS TUF"]
+        subgraph srv["maxysstrawberry-gpu-cluster (label gpu=true): Ubuntu 24.04, ASUS TUF"]
             direction TB
             nic["wlp3s0 Wi-Fi (DHCP)<br/>eno1 Ethernet fallback"]
             sshd["sshd<br/>key-only"]
@@ -47,7 +48,7 @@ flowchart LR
                 api["API server :6443"]
                 ctrd["containerd 2.3.7<br/>default runtime: nvidia"]
                 subgraph sys["kube-system"]
-                    dp["nvidia-device-plugin<br/>nvidia.com/gpu: 1"]
+                    dp["nvidia-device-plugin<br/>nodeSelector gpu=true<br/>nvidia.com/gpu: 1"]
                     core["coredns · metrics-server<br/>local-path-provisioner"]
                 end
                 cctv["CCTV face recognition"]:::planned
@@ -87,16 +88,18 @@ flowchart LR
 - [x] Tailscale
 - [x] Disable SSH password auth (key-only)
 - [x] k3s + NVIDIA device plugin (GPU verified in a pod)
+- [x] GPU node labelled `gpu=true`, device plugin limited to GPU nodes (multi-node ready)
 - [ ] CCTV face recognition service
 - [ ] Research-team dashboard
+- [ ] Mini PC as control plane, laptop as GPU-only agent ([runbook](docs/runbooks/add-mini-pc-control-plane.md) ready, mini PC not bought yet)
 
 ## Layout
 
 ```
-docs/       setup log, troubleshooting notes, per-session logs (docs/sessions/)
-config/     config files as deployed (secrets replaced with placeholders)
+docs/       setup log, per-session logs (docs/sessions/), step-by-step runbooks (docs/runbooks/)
+config/     config files as deployed (secrets replaced with placeholders); k3s config split by role
 k8s/        Kubernetes manifests (system/ add-ons, tests/ smoke tests)
-scripts/    idempotent setup scripts, run in order
+scripts/    idempotent setup scripts, run in order (05-k3s.sh takes a role)
 ```
 
 ## Rebuild from scratch
@@ -107,8 +110,43 @@ sudo ./scripts/01-base.sh
 sudo ./scripts/02-nvidia-driver.sh      # reboots
 sudo ./scripts/03-docker-gpu.sh
 sudo ./scripts/04-tailscale.sh
-sudo ./scripts/05-k3s.sh               # k3s + NVIDIA device plugin + GPU smoke test
+sudo ./scripts/05-k3s.sh               # role "single": k3s + NVIDIA device plugin + GPU smoke test
 ```
+
+`05-k3s.sh` roles (k3s config = the listed parts of `config/k3s/` concatenated into `/etc/rancher/k3s/config.yaml`):
+
+| Role | Machine | Config parts | Notes |
+|---|---|---|---|
+| `single` (default) | the laptop today | `common` + `gpu` | control plane + GPU, no taint |
+| `server` | future mini PC | `common` | control plane only; prints the join command |
+| `gpu-agent` | the laptop after the move | `gpu` + `gpu-agent-taint` | needs `K3S_URL` + `K3S_TOKEN`; only GPU pods scheduled |
+
+`./scripts/k3s-gpu-smoke-test.sh` (no sudo) re-checks GPU scheduling at any time.
+
+**GPU workload convention:** every GPU pod gets `nodeSelector: {gpu: "true"}`, the `nvidia.com/gpu` toleration and
+`limits: {nvidia.com/gpu: 1}`. Copy the block from [k8s/tests/gpu-smoke-test.yaml](k8s/tests/gpu-smoke-test.yaml).
+
+## Scaling: mini PC as control plane
+
+Not built yet. Everything needed is in the repo, so on mini-PC day it's one script per machine:
+[docs/runbooks/add-mini-pc-control-plane.md](docs/runbooks/add-mini-pc-control-plane.md).
+
+```mermaid
+flowchart LR
+    mac["Mac<br/>kubectl"]
+    subgraph lan["Home LAN"]
+        mini["Mini PC<br/>k3s server (control plane)<br/>coredns · storage · dashboard"]:::planned
+        laptop["ASUS TUF laptop<br/>k3s agent, label gpu=true<br/>taint nvidia.com/gpu:NoSchedule<br/>device plugin · CCTV face recognition"]
+        gpu[["RTX 3050 4 GB"]]
+    end
+    mac -- "Tailscale :6443" --> mini
+    laptop -- "joins via Tailscale IP + token" --> mini
+    laptop --> gpu
+    classDef planned stroke-dasharray: 5 5,color:#888
+```
+
+The laptop is reinstalled as an agent (k3s can't demote a server in place), so keep every workload in `k8s/` and
+persistent data off the GPU node.
 
 See [docs/setup-log.md](docs/setup-log.md) for the full walkthrough and the problems hit along the way,
 and [docs/sessions/](docs/sessions/) for per-session logs.

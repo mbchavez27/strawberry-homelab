@@ -1,0 +1,7 @@
+# Server settings (roles: single, server). scripts/05-k3s.sh appends tls-san
+# entries for this node's hostname and Tailscale IP so kubectl works over the tailnet.
+write-kubeconfig-mode: "0600"
+
+# No bundled ingress yet; add one when the dashboard needs it.
+disable:
+  - traefik
