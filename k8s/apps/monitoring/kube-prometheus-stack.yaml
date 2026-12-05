@@ -1,0 +1,82 @@
+# Prometheus + Grafana + node-exporter + kube-state-metrics, installed by k3s's Helm controller.
+# Grafana: http://<node-ip>:3000, user admin, password in Secret monitoring/grafana-admin
+# (created by hand, not in git; see README "Grafana").
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: kube-prometheus-stack
+  namespace: kube-system
+spec:
+  repo: https://prometheus-community.github.io/helm-charts
+  chart: kube-prometheus-stack
+  version: 94.5.0
+  targetNamespace: monitoring
+  createNamespace: true
+  timeout: 15m
+  valuesContent: |-
+    # Grafana's own alerting is used instead (saves RAM on a 7 GB node).
+    alertmanager:
+      enabled: false
+
+    # k3s runs these inside the single k3s process; their metrics endpoints
+    # aren't reachable as separate targets, so they would only show as "down".
+    kubeControllerManager: { enabled: false }
+    kubeScheduler: { enabled: false }
+    kubeProxy: { enabled: false }
+    kubeEtcd: { enabled: false }
+    defaultRules:
+      rules:
+        alertmanager: false
+        etcd: false
+        kubeControllerManager: false
+        kubeSchedulerAlerting: false
+        kubeSchedulerRecording: false
+        kubeProxy: false
+
+    prometheus:
+      prometheusSpec:
+        scrapeInterval: 30s
+        retention: 7d
+        retentionSize: 4GB
+        # Pick up every ServiceMonitor/PodMonitor/rule in the cluster (e.g. dcgm-exporter, future apps).
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
+        resources:
+          requests: { cpu: 200m, memory: 400Mi }
+          limits: { memory: 1Gi }
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              accessModes: [ReadWriteOnce]
+              resources:
+                requests:
+                  storage: 5Gi
+
+    grafana:
+      admin:
+        existingSecret: grafana-admin
+        userKey: admin-user
+        passwordKey: admin-password
+      service:
+        type: LoadBalancer   # k3s servicelb: :3000 on the node's LAN + Tailscale IPs
+        port: 3000
+      persistence:
+        enabled: true
+        size: 1Gi
+      resources:
+        requests: { cpu: 50m, memory: 128Mi }
+        limits: { memory: 384Mi }
+
+    prometheusOperator:
+      resources:
+        requests: { cpu: 20m, memory: 64Mi }
+        limits: { memory: 192Mi }
+    kube-state-metrics:
+      resources:
+        requests: { cpu: 10m, memory: 48Mi }
+        limits: { memory: 128Mi }
+    prometheus-node-exporter:
+      resources:
+        requests: { cpu: 10m, memory: 32Mi }
+        limits: { memory: 96Mi }

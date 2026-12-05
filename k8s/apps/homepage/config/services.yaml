@@ -9,12 +9,16 @@
         namespace: headlamp
         app: headlamp
         siteMonitor: http://headlamp.headlamp.svc.cluster.local:4466
+    - Grafana:
+        icon: grafana.png
+        href: http://100.111.95.48:3000
+        description: Metrics, GPU, temps, 7-day history, alerts
+        namespace: monitoring
+        app: grafana
+        siteMonitor: http://kube-prometheus-stack-grafana.monitoring.svc.cluster.local:3000/api/health
 
 # Not deployed yet. Move into "Cluster" (or a new group) with href/namespace/app when they are.
 - Planned:
-    - Grafana:
-        icon: grafana.png
-        description: Planned · metrics + GPU dashboards
     - MinIO:
         icon: minio.png
         description: Planned · S3 object storage

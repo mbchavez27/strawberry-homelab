@@ -1,0 +1,30 @@
+# NVIDIA DCGM exporter: GPU utilisation, VRAM, temperature, power, clocks, per-pod GPU usage.
+# Runs only on GPU nodes and does NOT request nvidia.com/gpu (it would take the only GPU slot);
+# the nvidia default runtime + NVIDIA_VISIBLE_DEVICES=all give it read access.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: dcgm-exporter
+  namespace: kube-system
+spec:
+  repo: https://nvidia.github.io/dcgm-exporter/helm-charts
+  chart: dcgm-exporter
+  version: 4.10.0
+  targetNamespace: monitoring
+  createNamespace: true
+  valuesContent: |-
+    nodeSelector:
+      gpu: "true"
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+    extraEnv:
+      - name: NVIDIA_VISIBLE_DEVICES
+        value: all
+    serviceMonitor:
+      enabled: true
+      interval: 30s
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 512Mi }

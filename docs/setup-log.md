@@ -121,6 +121,24 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
   **pod IP** as Host, so the pod never went Ready. Fix: probe `httpHeaders: Host: localhost:3000`.
 - No NVIDIA GPU widget in Homepage; GPU utilisation comes with Grafana + the DCGM exporter.
 
+## 12. Monitoring: Prometheus + Grafana + GPU exporter
+
+- Grafana admin Secret created by hand first (random password, never in git), then `kubectl apply -k k8s/apps/monitoring`:
+  kube-prometheus-stack 94.5.0 + dcgm-exporter 4.10.0 as k3s `HelmChart`s, plus the NVIDIA GPU dashboard as a sidecar-loaded ConfigMap.
+- Grafana on LoadBalancer :3000. Prometheus 7d / 4 GB on a 5 Gi local-path PVC, 30 s scrape. Alertmanager off.
+- k3s: controller-manager/scheduler/proxy/etcd scrape targets disabled (they live inside the k3s process). All remaining targets are up.
+
+**Gotchas**
+
+- dcgm-exporter 4.x (`schema: dcgm/v1`) renamed metrics with unit suffixes and ratios: `GPU_TEMP` → `GPU_TEMP_CELSIUS`,
+  `POWER_USAGE` → `BOARD_POWER_WATTS`, `GPU_UTIL` (0–100) → `GPU_UTIL_RATIO` (0–1), `FB_USED` (MiB) → `FB_USED_BYTES`, `SM_CLOCK` (MHz) → `SM_CLOCK_HERTZ`.
+  Grafana.com dashboard 12239 uses the old names, so all its panels were empty. Rewrote its queries (converting back to the old units).
+- GeForce GPUs don't support DCGM profiling metrics (`Profiling is not supported`), so the tensor-core panel became "VRAM used %".
+- dcgm-exporter must not request `nvidia.com/gpu`, or it would take the only GPU slot. It gets access through the nvidia default runtime
+  plus `NVIDIA_VISIBLE_DEVICES=all`.
+- The `helm-install-dcgm-exporter` job hung on `helm repo update` once and restarted; the second try worked (same as Headlamp).
+- Real RAM ~1.4 GiB, not the estimated 0.7–1 GiB.
+
 ## Notes
 
 - Staying on 24.04 LTS for now; ignoring the `do-release-upgrade` prompt for 26.04 until NVIDIA/CUDA support is confirmed there.

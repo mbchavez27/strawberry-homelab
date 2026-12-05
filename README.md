@@ -57,6 +57,11 @@ flowchart LR
                 subgraph hl["headlamp ns"]
                     headlamp["Headlamp dashboard<br/>LoadBalancer :4466"]
                 end
+                subgraph mon["monitoring ns"]
+                    grafana["Grafana<br/>LoadBalancer :3000"]
+                    prom["Prometheus<br/>7d / 4 GB, 5Gi PVC"]
+                    exp["node-exporter · kube-state-metrics<br/>dcgm-exporter (GPU)"]
+                end
                 cctv["CCTV face recognition"]:::planned
                 dash["Research dashboard"]:::planned
             end
@@ -69,9 +74,14 @@ flowchart LR
     mac -- "SSH / kubectl" --> ts --> tsd
     tsd --> sshd
     tsd --> api
-    mac -- "browser :80 / :4466" --> ts
+    mac -- "browser :80 / :4466 / :3000" --> ts
     tsd --> homepage
     tsd --> headlamp
+    tsd --> grafana
+    grafana --> prom
+    prom -- "scrape 30s" --> exp
+    exp -. "reads (no GPU request)" .-> gpu
+    homepage -. "link + status" .-> grafana
     homepage -. "link + status" .-> headlamp
     homepage -- "read-only SA" --> api
     headlamp -- "your token" --> api
@@ -95,7 +105,7 @@ flowchart LR
 
 **http://100.111.95.48** (Tailscale) or **http://192.168.5.116** (home Wi-Fi). [Homepage](https://gethomepage.dev) is the landing page:
 live cluster/node CPU and memory, a tile for every service with its pod status, and bookmarks.
-Services not deployed yet (Grafana, MinIO, MLflow, AI platform) sit in a "Planned" group.
+Services not deployed yet (MinIO, MLflow, AI platform) sit in a "Planned" group.
 
 - Manifests: [k8s/apps/homepage/](k8s/apps/homepage/). Image pinned to v2.9.1, with read-only cluster access.
 - **Adding a service:** add a block to [k8s/apps/homepage/config/services.yaml](k8s/apps/homepage/config/services.yaml)
@@ -114,6 +124,31 @@ Services not deployed yet (Grafana, MinIO, MLflow, AI platform) sit in a "Planne
   ```
 - Manifests: [k8s/apps/headlamp/](k8s/apps/headlamp/), applied with `kubectl apply -k k8s/apps/headlamp`. It's a k3s `HelmChart`, chart pinned to 0.46.0.
 
+### Grafana: monitoring (metrics, GPU, history, alerts)
+
+- URL: `http://100.111.95.48:3000` over Tailscale, or `http://192.168.5.116:3000` on the home Wi-Fi. User `admin`; password:
+  ```bash
+  kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
+  ```
+- Dashboards → **NVIDIA DCGM Exporter Dashboard** (GPU %, VRAM, temperature, power, clocks), **Node Exporter / Nodes**
+  (CPU, RAM, disk, network, temperatures), **Kubernetes / Compute Resources / ...** (per namespace and per pod), plus ~20 more built-in ones.
+- Stack: [k8s/apps/monitoring/](k8s/apps/monitoring/), applied with `kubectl apply -k k8s/apps/monitoring`:
+  - kube-prometheus-stack 94.5.0: Prometheus, Grafana, node-exporter, kube-state-metrics. Alertmanager is off; alerts are set up in Grafana itself.
+  - NVIDIA dcgm-exporter 4.10.0: GPU nodes only. It does **not** request `nvidia.com/gpu`, so the GPU stays free for workloads.
+  - Prometheus keeps **7 days** (max 4 GB) on a 5 Gi local-path volume, scraping every 30 s. It picks up any ServiceMonitor in the cluster.
+  - Extra dashboards: drop a JSON file in `k8s/apps/monitoring/dashboards/`, add it to `kustomization.yaml`, re-apply.
+- **Fresh cluster:** create the admin Secret before the first apply (password is generated, never in git):
+  ```bash
+  kubectl create namespace monitoring
+  kubectl -n monitoring create secret generic grafana-admin --from-literal=admin-user=admin \
+    --from-literal=admin-password="$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-24)"
+  ```
+- **Measured RAM (first hour):** ~1.4 GiB for the whole stack (Prometheus ~500 MiB, Grafana with its 2 sidecars ~500 MiB, dcgm-exporter ~400 MiB,
+  the rest ~60 MiB). That's above the ~0.7–1 GiB estimate; trimming options are in the session log.
+- GPU metric names: dcgm-exporter 4.x uses unit-suffixed names (`DCGM_FI_DEV_GPU_TEMP_CELSIUS`, `..._FB_USED_BYTES`, `..._GPU_UTIL_RATIO`, `..._BOARD_POWER_WATTS`).
+  Older dashboards and tutorials use the old names and show "No data". The vendored dashboard is already converted.
+- Prometheus UI (not exposed): `kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090` → http://localhost:9090.
+
 ## Status
 
 - [x] Network (netplan, Wi-Fi)
@@ -128,6 +163,8 @@ Services not deployed yet (Grafana, MinIO, MLflow, AI platform) sit in a "Planne
 - [x] GPU node labelled `gpu=true`, device plugin limited to GPU nodes (multi-node ready)
 - [x] Headlamp dashboard (`http://<node-ip>:4466`)
 - [x] Homepage landing page (`http://<node-ip>`)
+- [x] Monitoring: Prometheus + Grafana + GPU exporter (`http://<node-ip>:3000`)
+- [ ] Grafana alerts to a phone/chat contact point
 - [ ] CCTV face recognition service
 - [ ] Research-team dashboard
 - [ ] Mini PC as control plane, laptop as GPU-only agent ([runbook](docs/runbooks/add-mini-pc-control-plane.md) ready, mini PC not bought yet)

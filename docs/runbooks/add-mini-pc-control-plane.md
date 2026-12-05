@@ -17,6 +17,7 @@ k3s can't turn a server into an agent in place, so the laptop is **uninstalled a
 ## Before you start
 
 - [ ] Everything running on the cluster is in `k8s/` (or deployed by Flux from this repo). Anything applied by hand is lost.
+- [ ] Optional: export Grafana dashboards/alert rules you made in the UI (Prometheus history is lost; it's only 7 days anyway).
 - [ ] Back up local-path volume data from the laptop if any workload stores data:
       `sudo tar czf ~/k3s-storage-backup.tgz -C /var/lib/rancher/k3s storage`
 - [ ] Decide where persistent data (CCTV recordings) will live: the mini PC's disk or NFS, **not** the GPU laptop.
@@ -60,6 +61,8 @@ kubectl describe node maxysstrawberry-gpu-cluster | grep Taints   # nvidia.com/g
 ./scripts/k3s-gpu-smoke-test.sh          # nvidia-smi from a pod on the laptop
 kubectl apply -k k8s/apps/headlamp       # dashboard (lands on the mini PC: no GPU toleration)
 kubectl apply -k k8s/apps/homepage       # landing page; first update the IPs (below)
+# monitoring: recreate the grafana-admin Secret first (README "Grafana"), then:
+kubectl apply -k k8s/apps/monitoring     # Prometheus/Grafana land on the mini PC; dcgm-exporter on the laptop (gpu=true + toleration)
 kubectl apply -k k8s/...                 # re-apply other workloads (or bootstrap Flux)
 ```
 

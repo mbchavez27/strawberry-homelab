@@ -1,0 +1,18 @@
+# kubectl apply -k k8s/apps/monitoring
+# Before the first apply on a fresh cluster, create the Grafana admin Secret (see README "Grafana").
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - kube-prometheus-stack.yaml
+  - dcgm-exporter.yaml
+# Grafana's sidecar loads every ConfigMap labelled grafana_dashboard=1.
+configMapGenerator:
+  - name: dashboard-nvidia-dcgm
+    namespace: monitoring
+    files:
+      - dashboards/nvidia-dcgm.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
