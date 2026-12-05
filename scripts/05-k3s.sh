@@ -20,7 +20,8 @@ mkdir -p /etc/rancher/k3s
     echo "  - $TS_IP"
   fi
 } > /etc/rancher/k3s/config.yaml
-chmod 600 /etc/rancher/k3s/config.yaml
+# 644: no secrets in it, and k3s's kubectl reads it even when run as a regular user.
+chmod 644 /etc/rancher/k3s/config.yaml
 
 # --- Firewall (only if ufw is filtering) ------------------------------------
 if ufw status | grep -q "Status: active"; then
@@ -47,6 +48,9 @@ grep -rqs nvidia /var/lib/rancher/k3s/agent/etc/containerd/ \
 # --- kubeconfig for the regular user ----------------------------------------
 install -d -m 700 -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.kube"
 install -m 600 -o "$TARGET_USER" -g "$TARGET_USER" /etc/rancher/k3s/k3s.yaml "$TARGET_HOME/.kube/config"
+# k3s's kubectl ignores ~/.kube/config unless KUBECONFIG is set.
+grep -qs 'KUBECONFIG=' "$TARGET_HOME/.bashrc" \
+  || echo 'export KUBECONFIG="$HOME/.kube/config"' >> "$TARGET_HOME/.bashrc"
 
 # --- NVIDIA device plugin ----------------------------------------------------
 "$KUBECTL" apply -f "$REPO_DIR/k8s/system/nvidia-device-plugin.yaml"

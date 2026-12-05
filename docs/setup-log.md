@@ -68,7 +68,7 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
 - sshd keeps the **first** value it reads, and drop-ins load in lexical order. Ubuntu's `50-cloud-init.conf` sets `PasswordAuthentication yes`, so a `99-*` file would be silently ignored. Name the hardening file `10-*`.
 - Only the Mac's key is in `authorized_keys`; losing it means console access to recover.
 
-## 8. k3s + GPU (script written, not yet run)
+## 8. k3s + GPU
 
 - `sudo ./scripts/05-k3s.sh`: single-server k3s from the `stable` channel (v1.37.3+k3s1 at time of writing),
   config from `config/k3s/config.yaml` (Traefik disabled, `default-runtime: nvidia`, tls-san = hostname + Tailscale IP).
@@ -81,7 +81,10 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
 - k3s runs its own containerd; Docker's NVIDIA config doesn't apply. k3s only registers the `nvidia` runtime if
   `nvidia-container-runtime` exists when k3s starts, so install the toolkit (03) first, or `systemctl restart k3s` after.
 - The device plugin needs NVML inside its container, so it must run under the nvidia runtime; that's why it's the default.
-- Swap (4 GB `/swap.img`) is left on; k3s starts the kubelet with `fail-swap-on=false`.
+- Swap (4 GB `/swap.img`) left on; the node went Ready without complaint.
+- k3s's `kubectl` ignores `~/.kube/config` unless `KUBECONFIG` is set; the script exports it in `~/.bashrc`.
+  It also reads `/etc/rancher/k3s/config.yaml`, so that file is 0644 (no secrets in it) to avoid permission warnings.
+- k3s auto-creates RuntimeClasses (`nvidia`, `nvidia-experimental`, wasm ones); not needed since nvidia is the default.
 - If ufw is active, the script allows 6443 on `tailscale0` and the pod/service CIDRs (10.42/16, 10.43/16).
 
 ## Notes

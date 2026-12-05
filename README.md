@@ -14,6 +14,7 @@ Planned uses: family CCTV face recognition (GPU), a research-team dashboard, and
 | Network | Wi-Fi `wlp3s0` (DHCP on the Nova mesh, 192.168.5.0/24); Ethernet `eno1` as fallback |
 | Remote access | SSH (key-only, password auth disabled) + Tailscale |
 | Containers | Docker + NVIDIA Container Toolkit 1.20.2 (CDI) |
+| Kubernetes | k3s v1.37.3+k3s1 (single node, containerd 2.3.7, default runtime `nvidia`), NVIDIA device plugin v0.20.2 |
 
 ## Status
 
@@ -25,7 +26,7 @@ Planned uses: family CCTV face recognition (GPU), a research-team dashboard, and
 - [x] Docker with GPU access
 - [x] Tailscale
 - [x] Disable SSH password auth (key-only)
-- [ ] k3s + NVIDIA device plugin (`scripts/05-k3s.sh` written, not yet run)
+- [x] k3s + NVIDIA device plugin (GPU verified in a pod)
 - [ ] CCTV face recognition service
 - [ ] Research-team dashboard
 
