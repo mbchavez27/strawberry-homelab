@@ -57,6 +57,17 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
 - `curl -fsSL https://tailscale.com/install.sh | sh` then `sudo tailscale up`.
 - Mac joins the same tailnet; SSH via the `100.x` address from anywhere.
 
+## 7. SSH hardening
+
+- Deployed `config/ssh/10-hardening.conf` to `/etc/ssh/sshd_config.d/`: password auth, keyboard-interactive and root login off.
+- `sudo sshd -t` before `sudo systemctl restart ssh`; kept an existing session open while testing.
+- Verified: `ssh -o PubkeyAuthentication=no ...` → `Permission denied (publickey)`.
+
+**Gotchas**
+
+- sshd keeps the **first** value it reads, and drop-ins load in lexical order. Ubuntu's `50-cloud-init.conf` sets `PasswordAuthentication yes`, so a `99-*` file would be silently ignored. Name the hardening file `10-*`.
+- Only the Mac's key is in `authorized_keys`; losing it means console access to recover.
+
 ## Notes
 
 - Staying on 24.04 LTS for now; ignoring the `do-release-upgrade` prompt for 26.04 until NVIDIA/CUDA support is confirmed there.

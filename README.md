@@ -12,7 +12,7 @@ Planned uses: family CCTV face recognition (GPU), a research-team dashboard, and
 | GPU | NVIDIA GeForce RTX 3050 Mobile (GA107M), 4 GB VRAM |
 | Driver | `nvidia-driver-620-server-open` (620.70.06, CUDA 13.5) |
 | Network | Wi-Fi `wlp3s0` (DHCP on the Nova mesh, 192.168.5.0/24); Ethernet `eno1` as fallback |
-| Remote access | SSH (key-based) + Tailscale |
+| Remote access | SSH (key-only, password auth disabled) + Tailscale |
 | Containers | Docker + NVIDIA Container Toolkit 1.20.2 (CDI) |
 
 ## Status
@@ -24,7 +24,7 @@ Planned uses: family CCTV face recognition (GPU), a research-team dashboard, and
 - [x] NVIDIA driver
 - [x] Docker with GPU access
 - [x] Tailscale
-- [ ] Disable SSH password auth
+- [x] Disable SSH password auth (key-only)
 - [ ] k3s + NVIDIA device plugin
 - [ ] CCTV face recognition service
 - [ ] Research-team dashboard
