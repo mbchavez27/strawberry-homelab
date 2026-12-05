@@ -68,6 +68,22 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
 - sshd keeps the **first** value it reads, and drop-ins load in lexical order. Ubuntu's `50-cloud-init.conf` sets `PasswordAuthentication yes`, so a `99-*` file would be silently ignored. Name the hardening file `10-*`.
 - Only the Mac's key is in `authorized_keys`; losing it means console access to recover.
 
+## 8. k3s + GPU (script written, not yet run)
+
+- `sudo ./scripts/05-k3s.sh`: single-server k3s from the `stable` channel (v1.37.3+k3s1 at time of writing),
+  config from `config/k3s/config.yaml` (Traefik disabled, `default-runtime: nvidia`, tls-san = hostname + Tailscale IP).
+- Applies the NVIDIA device plugin (`k8s/system/nvidia-device-plugin.yaml`, vendored v0.20.2), waits for
+  `nvidia.com/gpu: 1` on the node, then runs `k8s/tests/gpu-smoke-test.yaml` (`nvidia-smi` in a pod).
+- kubeconfig is copied to `~/.kube/config`. From the Mac: copy it and change `server:` to `https://<tailscale-ip>:6443`.
+
+**Gotchas**
+
+- k3s runs its own containerd; Docker's NVIDIA config doesn't apply. k3s only registers the `nvidia` runtime if
+  `nvidia-container-runtime` exists when k3s starts, so install the toolkit (03) first, or `systemctl restart k3s` after.
+- The device plugin needs NVML inside its container, so it must run under the nvidia runtime; that's why it's the default.
+- Swap (4 GB `/swap.img`) is left on; k3s starts the kubelet with `fail-swap-on=false`.
+- If ufw is active, the script allows 6443 on `tailscale0` and the pod/service CIDRs (10.42/16, 10.43/16).
+
 ## Notes
 
 - Staying on 24.04 LTS for now; ignoring the `do-release-upgrade` prompt for 26.04 until NVIDIA/CUDA support is confirmed there.

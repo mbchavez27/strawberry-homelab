@@ -1,0 +1,12 @@
+# /etc/rancher/k3s/config.yaml (base). scripts/05-k3s.sh appends tls-san entries
+# for this node's hostname and Tailscale IP so kubectl works over the tailnet.
+write-kubeconfig-mode: "0600"
+
+# No bundled ingress yet; add one when the dashboard needs it.
+disable:
+  - traefik
+
+# k3s detects /usr/bin/nvidia-container-runtime at startup and registers it
+# with its embedded containerd. Making it the default means GPU pods (and the
+# device plugin, which needs NVML) work without a runtimeClassName.
+default-runtime: nvidia

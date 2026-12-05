@@ -25,7 +25,7 @@ Planned uses: family CCTV face recognition (GPU), a research-team dashboard, and
 - [x] Docker with GPU access
 - [x] Tailscale
 - [x] Disable SSH password auth (key-only)
-- [ ] k3s + NVIDIA device plugin
+- [ ] k3s + NVIDIA device plugin (`scripts/05-k3s.sh` written, not yet run)
 - [ ] CCTV face recognition service
 - [ ] Research-team dashboard
 
@@ -34,6 +34,7 @@ Planned uses: family CCTV face recognition (GPU), a research-team dashboard, and
 ```
 docs/       setup log, troubleshooting notes, per-session logs (docs/sessions/)
 config/     config files as deployed (secrets replaced with placeholders)
+k8s/        Kubernetes manifests (system/ add-ons, tests/ smoke tests)
 scripts/    idempotent setup scripts, run in order
 ```
 
@@ -45,6 +46,7 @@ sudo ./scripts/01-base.sh
 sudo ./scripts/02-nvidia-driver.sh      # reboots
 sudo ./scripts/03-docker-gpu.sh
 sudo ./scripts/04-tailscale.sh
+sudo ./scripts/05-k3s.sh               # k3s + NVIDIA device plugin + GPU smoke test
 ```
 
 See [docs/setup-log.md](docs/setup-log.md) for the full walkthrough and the problems hit along the way,

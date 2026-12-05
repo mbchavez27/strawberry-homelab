@@ -1,0 +1,15 @@
+# One-shot pod: requests the GPU through the device plugin and runs nvidia-smi.
+# kubectl apply -f k8s/tests/gpu-smoke-test.yaml && kubectl logs -f gpu-smoke-test
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gpu-smoke-test
+spec:
+  restartPolicy: Never
+  containers:
+    - name: cuda
+      image: nvidia/cuda:12.4.0-base-ubuntu22.04
+      command: ["nvidia-smi"]
+      resources:
+        limits:
+          nvidia.com/gpu: 1
