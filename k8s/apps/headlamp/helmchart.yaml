@@ -1,0 +1,29 @@
+# Headlamp (kubernetes-sigs) web UI, installed by k3s's built-in Helm controller.
+# The official Kubernetes Dashboard repo is archived; Headlamp is its successor.
+# Reach it at http://<node-ip>:4466 (LAN or Tailscale IP); log in with the
+# headlamp-admin token (see README "Dashboard").
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: headlamp
+  namespace: kube-system
+spec:
+  repo: https://kubernetes-sigs.github.io/headlamp/
+  chart: headlamp
+  version: 0.46.0
+  targetNamespace: headlamp
+  createNamespace: true
+  valuesContent: |-
+    service:
+      type: LoadBalancer   # k3s servicelb: binds :4466 on the node's LAN + Tailscale IPs
+      port: 4466
+    # The pod's own service account needs no rights: users log in with their
+    # own token (headlamp-admin, admin.yaml). The chart defaults to cluster-admin.
+    clusterRoleBinding:
+      create: false
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 256Mi

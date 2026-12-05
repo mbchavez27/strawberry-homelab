@@ -96,6 +96,18 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
   pre-split one (no `node-label`), which is equivalent since the label was set with kubectl.
 - Runbook for the move: `docs/runbooks/add-mini-pc-control-plane.md` (`server` / `gpu-agent` roles not run yet).
 
+## 10. Headlamp dashboard
+
+- `kubectl apply -k k8s/apps/headlamp`: k3s `HelmChart` (chart 0.46.0) + `headlamp-admin` ServiceAccount bound to cluster-admin,
+  with a token Secret that Kubernetes fills in.
+- Service type `LoadBalancer` port 4466: k3s servicelb binds it on every node IP, so it works on both the LAN and Tailscale.
+- The chart's own pod ServiceAccount gets no ClusterRoleBinding (`clusterRoleBinding.create: false`); users log in with their token.
+
+**Gotchas**
+
+- The first `helm-install-headlamp` attempt timed out fetching the repo index (`context deadline exceeded`). The job retried by itself and succeeded.
+  Pod egress tested fine right after, so it was transient. If it repeats, check `kubectl -n kube-system logs job/helm-install-headlamp`.
+
 ## Notes
 
 - Staying on 24.04 LTS for now; ignoring the `do-release-upgrade` prompt for 26.04 until NVIDIA/CUDA support is confirmed there.

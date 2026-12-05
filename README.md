@@ -51,6 +51,9 @@ flowchart LR
                     dp["nvidia-device-plugin<br/>nodeSelector gpu=true<br/>nvidia.com/gpu: 1"]
                     core["coredns · metrics-server<br/>local-path-provisioner"]
                 end
+                subgraph hl["headlamp ns"]
+                    headlamp["Headlamp dashboard<br/>LoadBalancer :4466"]
+                end
                 cctv["CCTV face recognition"]:::planned
                 dash["Research dashboard"]:::planned
             end
@@ -63,6 +66,9 @@ flowchart LR
     mac -- "SSH / kubectl" --> ts --> tsd
     tsd --> sshd
     tsd --> api
+    mac -- "browser :4466" --> ts
+    tsd --> headlamp
+    headlamp -- "your token" --> api
     mac -. "git push" .-> gh
     srv -. "git pull" .-> gh
 
@@ -77,6 +83,17 @@ flowchart LR
     classDef planned stroke-dasharray: 5 5,color:#888
 ```
 
+## Dashboard
+
+[Headlamp](https://headlamp.dev) (kubernetes-sigs) shows nodes, pods, configs, logs and CPU/memory. The old Kubernetes Dashboard is archived.
+
+- URL: `http://100.111.95.48:4466` over Tailscale, or `http://192.168.5.116:4466` on the home Wi-Fi.
+- Login token (full cluster-admin, so treat it like a password; it's never in git):
+  ```bash
+  kubectl -n headlamp get secret headlamp-admin-token -o jsonpath='{.data.token}' | base64 -d; echo
+  ```
+- Manifests: [k8s/apps/headlamp/](k8s/apps/headlamp/), applied with `kubectl apply -k k8s/apps/headlamp`. It's a k3s `HelmChart`, chart pinned to 0.46.0.
+
 ## Status
 
 - [x] Network (netplan, Wi-Fi)
@@ -89,6 +106,7 @@ flowchart LR
 - [x] Disable SSH password auth (key-only)
 - [x] k3s + NVIDIA device plugin (GPU verified in a pod)
 - [x] GPU node labelled `gpu=true`, device plugin limited to GPU nodes (multi-node ready)
+- [x] Headlamp dashboard (`http://<node-ip>:4466`)
 - [ ] CCTV face recognition service
 - [ ] Research-team dashboard
 - [ ] Mini PC as control plane, laptop as GPU-only agent ([runbook](docs/runbooks/add-mini-pc-control-plane.md) ready, mini PC not bought yet)
@@ -98,7 +116,7 @@ flowchart LR
 ```
 docs/       setup log, per-session logs (docs/sessions/), step-by-step runbooks (docs/runbooks/)
 config/     config files as deployed (secrets replaced with placeholders); k3s config split by role
-k8s/        Kubernetes manifests (system/ add-ons, tests/ smoke tests)
+k8s/        Kubernetes manifests (system/ add-ons, apps/ workloads, tests/ smoke tests)
 scripts/    idempotent setup scripts, run in order (05-k3s.sh takes a role)
 ```
 

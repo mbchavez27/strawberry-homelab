@@ -58,14 +58,15 @@ Docker, the NVIDIA driver and the Container Toolkit are untouched. Also remove t
 kubectl get nodes -L gpu                 # laptop Ready, gpu=true
 kubectl describe node maxysstrawberry-gpu-cluster | grep Taints   # nvidia.com/gpu=present:NoSchedule
 ./scripts/k3s-gpu-smoke-test.sh          # nvidia-smi from a pod on the laptop
-kubectl apply -k k8s/...                 # re-apply workloads (or bootstrap Flux)
+kubectl apply -k k8s/apps/headlamp       # dashboard (lands on the mini PC: no GPU toleration)
+kubectl apply -k k8s/...                 # re-apply other workloads (or bootstrap Flux)
 ```
 
 Restore any backed-up volume data into the new storage location.
 
 ## 5. Mac
 
-Copy `~/.kube/config` from the mini PC and change `server:` to `https://<mini-pc-tailscale-ip>:6443`.
+The dashboard moves to `http://<mini-pc-ip>:4466`, with a new token (the cluster is new). Copy `~/.kube/config` from the mini PC and change `server:` to `https://<mini-pc-tailscale-ip>:6443`.
 
 ## 6. Repo updates after the move
 
