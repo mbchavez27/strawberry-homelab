@@ -16,6 +16,66 @@ Planned uses: family CCTV face recognition (GPU), a research-team dashboard, and
 | Containers | Docker + NVIDIA Container Toolkit 1.20.2 (CDI) |
 | Kubernetes | k3s v1.37.3+k3s1 (single node, containerd 2.3.7, default runtime `nvidia`), NVIDIA device plugin v0.20.2 |
 
+## Architecture
+
+Current state. Dashed boxes are planned, not built yet.
+
+```mermaid
+flowchart LR
+    mac["Mac<br/>(SSH key, kubectl)"]
+    gh["GitHub<br/>strawberry-homelab"]
+
+    subgraph tailnet["Tailscale tailnet"]
+        direction LR
+        ts(("100.x"))
+    end
+
+    subgraph lan["Home LAN: Nova mesh, 192.168.5.0/24"]
+        subgraph srv["maxysstrawberry-gpu-cluster: Ubuntu 24.04, ASUS TUF"]
+            direction TB
+            nic["wlp3s0 Wi-Fi (DHCP)<br/>eno1 Ethernet fallback"]
+            sshd["sshd<br/>key-only"]
+            tsd["tailscaled"]
+
+            subgraph host["Host runtime"]
+                driver["NVIDIA driver 620<br/>CUDA 13.5"]
+                toolkit["NVIDIA Container Toolkit 1.20.2"]
+                docker["Docker<br/>(--gpus / CDI)"]
+            end
+
+            subgraph k3s["k3s v1.37.3 (single node)"]
+                api["API server :6443"]
+                ctrd["containerd 2.3.7<br/>default runtime: nvidia"]
+                subgraph sys["kube-system"]
+                    dp["nvidia-device-plugin<br/>nvidia.com/gpu: 1"]
+                    core["coredns · metrics-server<br/>local-path-provisioner"]
+                end
+                cctv["CCTV face recognition"]:::planned
+                dash["Research dashboard"]:::planned
+            end
+
+            gpu[["RTX 3050 Mobile<br/>4 GB VRAM"]]
+        end
+        cams["IP cameras"]:::planned
+    end
+
+    mac -- "SSH / kubectl" --> ts --> tsd
+    tsd --> sshd
+    tsd --> api
+    mac -. "git push" .-> gh
+    srv -. "git pull" .-> gh
+
+    driver --> gpu
+    toolkit --> driver
+    docker --> toolkit
+    ctrd --> toolkit
+    dp --> ctrd
+    cctv -. "nvidia.com/gpu" .-> dp
+    cams -. "RTSP" .-> cctv
+
+    classDef planned stroke-dasharray: 5 5,color:#888
+```
+
 ## Status
 
 - [x] Network (netplan, Wi-Fi)
