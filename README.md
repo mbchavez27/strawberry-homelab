@@ -130,7 +130,9 @@ Services not deployed yet (MinIO, MLflow, AI platform) sit in a "Planned" group.
   ```bash
   kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
   ```
-- Dashboards → **NVIDIA DCGM Exporter Dashboard** (GPU %, VRAM, temperature, power, clocks), **Node Exporter / Nodes**
+- After login you land on **Homelab overview** (`k8s/apps/monitoring/dashboards/homelab-overview.json`): GPU temp/util/VRAM/power,
+  CPU/RAM/disk/temps/uptime, pods running/not running/restarts, nodes, targets down, plus temperature, GPU and per-namespace CPU/RAM history.
+- More under ☰ → Dashboards: **NVIDIA DCGM Exporter Dashboard** (GPU %, VRAM, temperature, power, clocks), **Node Exporter / Nodes**
   (CPU, RAM, disk, network, temperatures), **Kubernetes / Compute Resources / ...** (per namespace and per pod), plus ~20 more built-in ones.
 - Stack: [k8s/apps/monitoring/](k8s/apps/monitoring/), applied with `kubectl apply -k k8s/apps/monitoring`:
   - kube-prometheus-stack 94.5.0: Prometheus, Grafana, node-exporter, kube-state-metrics. Alertmanager is off; alerts are set up in Grafana itself.
@@ -147,6 +149,8 @@ Services not deployed yet (MinIO, MLflow, AI platform) sit in a "Planned" group.
   the rest ~60 MiB). That's above the ~0.7–1 GiB estimate; trimming options are in the session log.
 - GPU metric names: dcgm-exporter 4.x uses unit-suffixed names (`DCGM_FI_DEV_GPU_TEMP_CELSIUS`, `..._FB_USED_BYTES`, `..._GPU_UTIL_RATIO`, `..._BOARD_POWER_WATTS`).
   Older dashboards and tutorials use the old names and show "No data". The vendored dashboard is already converted.
+- The home dashboard is a Grafana preference kept on Grafana's 1 Gi volume, not in git. On a fresh cluster, set it once:
+  `curl -u admin:<password> -X PUT -H 'Content-Type: application/json' http://<node-ip>:3000/api/org/preferences -d '{"homeDashboardUID":"homelab-overview"}'`
 - Prometheus UI (not exposed): `kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090` → http://localhost:9090.
 
 ## Status

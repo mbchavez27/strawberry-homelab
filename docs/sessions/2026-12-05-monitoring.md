@@ -39,6 +39,15 @@ Possible trims if RAM gets tight:
 - Lower Prometheus retention or the scrape interval, and drop unused default rules: −100–200 MiB.
 - Move Prometheus/Grafana to the mini PC when it arrives (already in the runbook).
 
+## Follow-up: "Grafana is empty"
+
+- Cause: nothing was broken (25 dashboards loaded, Prometheus data source healthy, data flowing). Grafana's default **Home** page has no panels,
+  and the dashboards are only reachable from the menu.
+- Fix: new `dashboards/homelab-overview.json` (uid `homelab-overview`, 26 panels: GPU, laptop health, Kubernetes, history) set as the org home
+  dashboard via `PUT /api/org/preferences`. Every panel query was checked through Grafana's API and returns data.
+- Also removed the leftover **Alertmanager** data source. `sidecar.datasources.alertmanager.enabled: false` stops creating it, but Grafana keeps
+  provisioned data sources in its DB and refuses an API delete ("read-only data source"), so the fix needed `grafana.deleteDatasources`.
+
 ## Not done yet
 
 - Grafana alert contact point (Discord/Telegram/email). Needs the user to pick a channel.

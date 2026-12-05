@@ -8,6 +8,14 @@ resources:
   - dcgm-exporter.yaml
 # Grafana's sidecar loads every ConfigMap labelled grafana_dashboard=1.
 configMapGenerator:
+  - name: dashboard-homelab-overview
+    namespace: monitoring
+    files:
+      - dashboards/homelab-overview.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
   - name: dashboard-nvidia-dcgm
     namespace: monitoring
     files:

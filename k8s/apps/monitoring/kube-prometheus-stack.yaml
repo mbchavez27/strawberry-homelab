@@ -64,6 +64,15 @@ spec:
       persistence:
         enabled: true
         size: 1Gi
+      sidecar:
+        datasources:
+          # Alertmanager is disabled above; don't add a data source that can only error.
+          alertmanager:
+            enabled: false
+      # Grafana keeps provisioned data sources in its DB; this removes the one created before the line above.
+      deleteDatasources:
+        - name: Alertmanager
+          orgId: 1
       resources:
         requests: { cpu: 50m, memory: 128Mi }
         limits: { memory: 384Mi }
