@@ -48,6 +48,10 @@ Possible trims if RAM gets tight:
 - Also removed the leftover **Alertmanager** data source. `sidecar.datasources.alertmanager.enabled: false` stops creating it, but Grafana keeps
   provisioned data sources in its DB and refuses an API delete ("read-only data source"), so the fix needed `grafana.deleteDatasources`.
 
+- Then moved the home dashboard into git: `grafana.ini.dashboards.default_home_dashboard_path: /tmp/dashboards/homelab-overview.json`
+  (the sidecar's folder + ConfigMap file name, checked in the `grafana-sc-dashboard` container). Cleared the API preference
+  (`homeDashboardUID: ""`), because a saved org/user preference overrides the file path. Verified that `/api/dashboards/home` → `homelab-overview`.
+
 ## Not done yet
 
 - Grafana alert contact point (Discord/Telegram/email). Needs the user to pick a channel.

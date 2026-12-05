@@ -149,8 +149,8 @@ Services not deployed yet (MinIO, MLflow, AI platform) sit in a "Planned" group.
   the rest ~60 MiB). That's above the ~0.7–1 GiB estimate; trimming options are in the session log.
 - GPU metric names: dcgm-exporter 4.x uses unit-suffixed names (`DCGM_FI_DEV_GPU_TEMP_CELSIUS`, `..._FB_USED_BYTES`, `..._GPU_UTIL_RATIO`, `..._BOARD_POWER_WATTS`).
   Older dashboards and tutorials use the old names and show "No data". The vendored dashboard is already converted.
-- The home dashboard is a Grafana preference kept on Grafana's 1 Gi volume, not in git. On a fresh cluster, set it once:
-  `curl -u admin:<password> -X PUT -H 'Content-Type: application/json' http://<node-ip>:3000/api/org/preferences -d '{"homeDashboardUID":"homelab-overview"}'`
+- The home dashboard is set in git (`grafana.ini` → `default_home_dashboard_path` in `kube-prometheus-stack.yaml`), so a rebuild gets it automatically.
+  Don't set a "Home dashboard" under Grafana's Preferences: a preference saved there overrides the git setting.
 - Prometheus UI (not exposed): `kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090` → http://localhost:9090.
 
 ## Status

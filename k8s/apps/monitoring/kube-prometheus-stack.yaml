@@ -64,6 +64,11 @@ spec:
       persistence:
         enabled: true
         size: 1Gi
+      grafana.ini:
+        dashboards:
+          # Login lands here. The sidecar writes ConfigMap dashboards to /tmp/dashboards/<file name>
+          # (dashboards/homelab-overview.json in this folder). An org/user "home dashboard" set in the UI overrides this.
+          default_home_dashboard_path: /tmp/dashboards/homelab-overview.json
       sidecar:
         datasources:
           # Alertmanager is disabled above; don't add a data source that can only error.
