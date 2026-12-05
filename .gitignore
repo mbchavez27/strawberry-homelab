@@ -1,0 +1,8 @@
+# Never commit real secrets
+config/netplan/*.yaml
+!config/netplan/*.example.yaml
+*.env
+.env*
+*.key
+*.pem
+secrets/

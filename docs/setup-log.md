@@ -1,0 +1,64 @@
+# Setup log
+
+Initial build: 2026-12-06.
+
+## 1. Network
+
+Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archive.ubuntu.com'`).
+
+- `ip link` showed the real interfaces: Wi-Fi `wlp3s0`, Ethernet `eno1`.
+- Wrote `/etc/netplan/50-cloud-init.yaml` (see `config/netplan/50-cloud-init.example.yaml`), set it to mode `600`, ran `sudo netplan apply`.
+- Forcing `auth: key-management: psk` was needed to associate with the Nova mesh.
+
+**Gotchas**
+
+- `A dependency job for netplan-wpa-<iface>.service failed` = wrong interface name in the yaml.
+- `Permissions ... are too open` warning: `sudo chmod 600 /etc/netplan/*.yaml`.
+- `NO-CARRIER` = interface up but not associated (wrong SSID/password/auth mode).
+
+## 2. SSH
+
+- `sudo systemctl enable --now ssh` (note: `--now`, two dashes).
+- Mac key: `ssh-keygen -t ed25519` then `ssh-copy-id mbchavezz@<server-ip>`.
+
+**Gotchas**
+
+- The home network is double-NATed: the PLDT modem Wi-Fi is `192.168.1.0/24`, the Nova mesh is `192.168.5.0/24`. The Mac must be on the Nova network (or use Tailscale) to reach the server.
+- Ghostty terminal: set `export TERM=xterm-256color` in the server's `~/.bashrc`.
+- Paste multi-line blocks one command at a time; long pastes got mangled.
+
+## 3. Run as a server with the lid closed
+
+- `HandleLidSwitch=ignore` and `HandleLidSwitchExternalPower=ignore` in `/etc/systemd/logind.conf`.
+- `sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target`
+- Wi-Fi power saving off via `config/systemd/wifi-powersave-off.service` (needs `iw`).
+
+## 4. NVIDIA driver
+
+- `ubuntu-drivers devices` recommended `nvidia-driver-620-open`; installed the headless server variant `nvidia-driver-620-server-open`, rebooted, verified with `nvidia-smi`.
+- Kernel was updated to 6.8.0-155 and rebooted before installing the driver.
+
+## 5. Docker + GPU
+
+- Docker via `get.docker.com`, user added to `docker` group.
+- NVIDIA Container Toolkit from NVIDIA's apt repo, then:
+  - `sudo nvidia-ctk runtime configure --runtime=docker`
+  - `sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`
+- Test: `docker run --rm --gpus all nvidia/cuda:12.4.0-base-ubuntu22.04 nvidia-smi`
+
+**Gotchas**
+
+- `failed to discover GPU vendor from CDI: no known GPU vendor found` = toolkit not installed / no CDI spec. Install the toolkit and generate the spec.
+- `nvidia-cdi-refresh` (installed with the toolkit) regenerates the CDI spec after driver updates.
+- The `WARN ... not found` lines from `cdi generate` (imex, fabricmanager, vulkan layers) are harmless on a laptop GPU.
+
+## 6. Tailscale
+
+- `curl -fsSL https://tailscale.com/install.sh | sh` then `sudo tailscale up`.
+- Mac joins the same tailnet; SSH via the `100.x` address from anywhere.
+
+## Notes
+
+- Staying on 24.04 LTS for now; ignoring the `do-release-upgrade` prompt for 26.04 until NVIDIA/CUDA support is confirmed there.
+- 4 GB VRAM: fine for face recognition and small models, tight for LLMs above ~3B params.
+- `ucsi_acpi ... PPM init failed` at boot is a harmless ASUS USB-C firmware message.

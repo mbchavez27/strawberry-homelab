@@ -1,0 +1,19 @@
+# Deploy to /etc/netplan/50-cloud-init.yaml, fill in credentials, then:
+#   sudo chmod 600 /etc/netplan/50-cloud-init.yaml && sudo netplan apply
+# Do NOT commit the real file with the Wi-Fi password.
+network:
+  version: 2
+  ethernets:
+    eno1:
+      dhcp4: true
+      optional: true
+  wifis:
+    wlp3s0:
+      dhcp4: true
+      nameservers:
+        addresses: [1.1.1.1, 8.8.8.8]
+      access-points:
+        "YOUR_SSID":
+          password: "YOUR_WIFI_PASSWORD"
+          auth:
+            key-management: psk

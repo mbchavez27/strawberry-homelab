@@ -1,0 +1,50 @@
+# strawberry-homelab
+
+Single-node GPU homelab on an ASUS TUF laptop running Ubuntu Server 24.04 LTS.
+Planned uses: family CCTV face recognition (GPU), a research-team dashboard, and a Kubernetes (k3s) cluster later.
+
+## Node
+
+| Item | Value |
+|---|---|
+| Hostname | `maxysstrawberry-gpu-cluster` |
+| OS | Ubuntu Server 24.04.5 LTS, kernel 6.8.0-155-generic |
+| GPU | NVIDIA GeForce RTX 3050 Mobile (GA107M), 4 GB VRAM |
+| Driver | `nvidia-driver-620-server-open` (620.70.06, CUDA 13.5) |
+| Network | Wi-Fi `wlp3s0` (DHCP on the Nova mesh, 192.168.5.0/24); Ethernet `eno1` as fallback |
+| Remote access | SSH (key-based) + Tailscale |
+| Containers | Docker + NVIDIA Container Toolkit 1.20.2 (CDI) |
+
+## Status
+
+- [x] Network (netplan, Wi-Fi)
+- [x] SSH from Mac with key auth
+- [x] Lid-closed operation, sleep targets masked
+- [x] Wi-Fi power saving disabled (systemd unit)
+- [x] NVIDIA driver
+- [x] Docker with GPU access
+- [x] Tailscale
+- [ ] Disable SSH password auth
+- [ ] k3s + NVIDIA device plugin
+- [ ] CCTV face recognition service
+- [ ] Research-team dashboard
+
+## Layout
+
+```
+docs/       setup log and troubleshooting notes
+config/     config files as deployed (secrets replaced with placeholders)
+scripts/    idempotent setup scripts, run in order
+```
+
+## Rebuild from scratch
+
+```bash
+# after copying config/netplan and filling in Wi-Fi credentials on the node
+sudo ./scripts/01-base.sh
+sudo ./scripts/02-nvidia-driver.sh      # reboots
+sudo ./scripts/03-docker-gpu.sh
+sudo ./scripts/04-tailscale.sh
+```
+
+See [docs/setup-log.md](docs/setup-log.md) for the full walkthrough and the problems hit along the way.
