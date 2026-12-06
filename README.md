@@ -163,7 +163,7 @@ Manifests are ready in [k8s/apps/frigate/](k8s/apps/frigate/); **not deployed ye
 | Recordings, clips, snapshots, face library | dedicated 250 GB LV at `/srv/frigate` ([scripts/06-frigate-storage.sh](scripts/06-frigate-storage.sh)), outside k3s dirs |
 | Detection model | [scripts/07-frigate-model.sh](scripts/07-frigate-model.sh) → `/srv/frigate/config/model_cache/yolo.onnx` |
 | Config | [k8s/apps/frigate/config/config.yml](k8s/apps/frigate/config/config.yml); git wins, copied in on every start |
-| Camera credentials | Secret `frigate/frigate-cameras` (by hand, never in git) |
+| Camera credentials | Secret `frigate/frigate-cameras`, created by [scripts/frigate-camera-secret.sh](scripts/frigate-camera-secret.sh) (prompts; never in git) |
 | UI | `http://<node-ip>:8971` (login; first admin password is in the pod logs) |
 | Retention | motion recordings 7 days, alerts/detections + snapshots 14 days |
 
@@ -171,9 +171,7 @@ Bring-up order:
 ```bash
 sudo ./scripts/06-frigate-storage.sh
 ./scripts/07-frigate-model.sh
-kubectl create namespace frigate
-kubectl -n frigate create secret generic frigate-cameras \
-  --from-literal=FRIGATE_RTSP_USER=<user> --from-literal=FRIGATE_RTSP_PASSWORD=<password>
+./scripts/frigate-camera-secret.sh      # asks for the cameras' RTSP user + password
 # fill in camera IPs/paths in config/config.yml, then:
 kubectl apply -k k8s/apps/frigate
 kubectl -n frigate logs deploy/frigate | grep -i password   # first admin password
@@ -220,6 +218,7 @@ sudo ./scripts/04-tailscale.sh
 sudo ./scripts/05-k3s.sh               # role "single": k3s + NVIDIA device plugin + GPU smoke test
 sudo ./scripts/06-frigate-storage.sh   # 250 GB LV at /srv/frigate for CCTV
 ./scripts/07-frigate-model.sh          # YOLOv9 ONNX model for Frigate (Docker, no sudo)
+./scripts/frigate-camera-secret.sh     # camera RTSP login -> Secret frigate/frigate-cameras (prompts)
 ```
 
 `05-k3s.sh` roles (k3s config = the listed parts of `config/k3s/` concatenated into `/etc/rancher/k3s/config.yaml`):
