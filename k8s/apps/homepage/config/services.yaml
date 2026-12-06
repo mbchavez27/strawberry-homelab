@@ -17,6 +17,20 @@
         app: grafana
         siteMonitor: http://kube-prometheus-stack-grafana.monitoring.svc.cluster.local:3000/api/health
 
+# Frigate shows "Down"/no stats until its bring-up is finished (cameras + storage + model).
+- CCTV:
+    - Frigate:
+        icon: frigate.png
+        href: http://100.111.95.48:8971
+        description: Cameras, recordings, face recognition
+        namespace: frigate
+        app: frigate
+        siteMonitor: http://frigate-internal.frigate.svc.cluster.local:5000/api/version
+        widget:
+          type: frigate
+          url: http://frigate-internal.frigate.svc.cluster.local:5000
+          enableRecentEvents: true
+
 # Not deployed yet. Move into "Cluster" (or a new group) with href/namespace/app when they are.
 - Planned:
     - MinIO:

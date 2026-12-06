@@ -105,7 +105,8 @@ flowchart LR
 
 **http://100.111.95.48** (Tailscale) or **http://192.168.5.116** (home Wi-Fi). [Homepage](https://gethomepage.dev) is the landing page:
 live cluster/node CPU and memory, a tile for every service with its pod status, and bookmarks.
-Services not deployed yet (MinIO, MLflow, AI platform) sit in a "Planned" group.
+A "CCTV" group has the Frigate tile (link to :8971, pod status, camera/event stats from its internal API); it shows
+"Down" until Frigate is brought up. Services not deployed yet (MinIO, MLflow, AI platform) sit in a "Planned" group.
 
 - Manifests: [k8s/apps/homepage/](k8s/apps/homepage/). Image pinned to v2.9.1, with read-only cluster access.
 - **Adding a service:** add a block to [k8s/apps/homepage/config/services.yaml](k8s/apps/homepage/config/services.yaml)
