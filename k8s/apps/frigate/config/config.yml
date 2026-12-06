@@ -73,6 +73,7 @@ go2rtc:
 
 cameras:
   cam1:
+    enabled: false        # TODO(cameras): set true once IPs/paths above + the real frigate-cameras Secret are in
     ffmpeg:
       inputs:
         - path: rtsp://127.0.0.1:8554/cam1

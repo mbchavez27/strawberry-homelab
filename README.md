@@ -62,11 +62,14 @@ flowchart LR
                     prom["Prometheus<br/>7d / 4 GB, 5Gi PVC"]
                     exp["node-exporter · kube-state-metrics<br/>dcgm-exporter (GPU)"]
                 end
-                cctv["CCTV face recognition"]:::planned
+                subgraph fr["frigate ns"]
+                    cctv["Frigate 0.18.3 (CCTV + faces)<br/>LoadBalancer :8971<br/>camera off until access"]
+                end
                 dash["Research dashboard"]:::planned
             end
 
             gpu[["RTX 3050 Mobile<br/>4 GB VRAM"]]
+            lv[("/srv/frigate<br/>250 GB LV")]
         end
         cams["IP cameras"]:::planned
     end
@@ -74,10 +77,14 @@ flowchart LR
     mac -- "SSH / kubectl" --> ts --> tsd
     tsd --> sshd
     tsd --> api
-    mac -- "browser :80 / :4466 / :3000" --> ts
+    mac -- "browser :80 / :4466 / :3000 / :8971" --> ts
     tsd --> homepage
     tsd --> headlamp
     tsd --> grafana
+    tsd --> cctv
+    cctv --> lv
+    prom -- "scrape /api/metrics" --> cctv
+    homepage -. "link + status" .-> cctv
     grafana --> prom
     prom -- "scrape 30s" --> exp
     exp -. "reads (no GPU request)" .-> gpu
@@ -93,7 +100,7 @@ flowchart LR
     docker --> toolkit
     ctrd --> toolkit
     dp --> ctrd
-    cctv -. "nvidia.com/gpu" .-> dp
+    cctv -- "nvidia.com/gpu (1 of 4 shares)" --> dp
     cams -. "RTSP" .-> cctv
 
     classDef planned stroke-dasharray: 5 5,color:#888
@@ -105,8 +112,7 @@ flowchart LR
 
 **http://100.111.95.48** (Tailscale) or **http://192.168.5.116** (home Wi-Fi). [Homepage](https://gethomepage.dev) is the landing page:
 live cluster/node CPU and memory, a tile for every service with its pod status, and bookmarks.
-A "CCTV" group has the Frigate tile (link to :8971, pod status, camera/event stats from its internal API); it shows
-"Down" until Frigate is brought up. Services not deployed yet (MinIO, MLflow, AI platform) sit in a "Planned" group.
+A "CCTV" group has the Frigate tile (link to :8971, pod status, camera/event stats from its internal API). Services not deployed yet (MinIO, MLflow, AI platform) sit in a "Planned" group.
 
 - Manifests: [k8s/apps/homepage/](k8s/apps/homepage/). Image pinned to v2.9.1, with read-only cluster access.
 - **Adding a service:** add a block to [k8s/apps/homepage/config/services.yaml](k8s/apps/homepage/config/services.yaml)
@@ -154,10 +160,18 @@ A "CCTV" group has the Frigate tile (link to :8971, pod status, camera/event sta
   Don't set a "Home dashboard" under Grafana's Preferences: a preference saved there overrides the git setting.
 - Prometheus UI (not exposed): `kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090` → http://localhost:9090.
 
-## CCTV: Frigate (in progress)
+## CCTV: Frigate (running, no camera yet)
 
 [Frigate](https://frigate.video) 0.18.3 NVR with GPU object detection (YOLOv9-s on the RTX 3050), NVDEC decoding and built-in **face recognition**.
-Manifests are ready in [k8s/apps/frigate/](k8s/apps/frigate/); **not deployed yet** (waiting on camera details).
+**Open http://100.111.95.48:8971** (Tailscale) or http://192.168.5.116:8971 (home Wi-Fi), log in as `admin`.
+Deployed from [k8s/apps/frigate/](k8s/apps/frigate/) with **cam1 switched off** (`enabled: false`) and a placeholder
+`frigate-cameras` Secret until there is access to the cameras. Measured idle: detector 10 ms/inference on the GPU (158 MiB VRAM),
+pod ~1.5 GiB RAM (mostly the face-recognition models), node ~1.9 GiB available.
+
+First admin password (printed once on first start; change it in the UI under Settings → Users):
+```bash
+kubectl -n frigate logs deploy/frigate | grep -A1 -B1 'Password:'
+```
 
 | Piece | Where |
 |---|---|
@@ -166,17 +180,17 @@ Manifests are ready in [k8s/apps/frigate/](k8s/apps/frigate/); **not deployed ye
 | Config | [k8s/apps/frigate/config/config.yml](k8s/apps/frigate/config/config.yml); git wins, copied in on every start |
 | Camera credentials | Secret `frigate/frigate-cameras`, created by [scripts/frigate-camera-secret.sh](scripts/frigate-camera-secret.sh) (prompts; never in git) |
 | UI | `http://<node-ip>:8971` (login; first admin password is in the pod logs) |
+| Metrics | ServiceMonitor → Prometheus (`/api/metrics` on the internal port 5000) |
 | Retention | motion recordings 7 days, alerts/detections + snapshots 14 days |
 
-Bring-up order:
+Adding the cameras (once you have access):
 ```bash
-sudo ./scripts/06-frigate-storage.sh
-./scripts/07-frigate-model.sh
-./scripts/frigate-camera-secret.sh      # asks for the cameras' RTSP user + password
-# fill in camera IPs/paths in config/config.yml, then:
-kubectl apply -k k8s/apps/frigate
-kubectl -n frigate logs deploy/frigate | grep -i password   # first admin password
+./scripts/frigate-camera-secret.sh      # real RTSP user + password (replaces the placeholder)
+# config/config.yml: CAM1_IP + MAIN_PATH/SUB_PATH for the brand, cam1 enabled: true, copy for cam2
+kubectl apply -k k8s/apps/frigate        # config change rolls the pod; also picks up the new Secret
 ```
+Fresh install order: `sudo ./scripts/06-frigate-storage.sh`, `./scripts/07-frigate-model.sh`,
+`./scripts/frigate-camera-secret.sh`, `kubectl apply -k k8s/apps/frigate`.
 
 ## Status
 
@@ -195,7 +209,9 @@ kubectl -n frigate logs deploy/frigate | grep -i password   # first admin passwo
 - [x] Monitoring: Prometheus + Grafana + GPU exporter (`http://<node-ip>:3000`)
 - [ ] Grafana alerts to a phone/chat contact point
 - [x] GPU time-slicing (4 shares) so Frigate, tests and future AI apps can share the GPU
-- [ ] CCTV face recognition (Frigate): manifests, storage script and model ready; waiting on camera details
+- [x] Frigate deployed (GPU detector, 250 GB storage LV, UI :8971, Homepage tile, Prometheus scrape)
+- [ ] CCTV cameras connected (waiting on camera access: brand/model, IPs, RTSP login)
+- [ ] Face recognition enrolled (Face Library photos per family member)
 - [ ] Research-team dashboard
 - [ ] Mini PC as control plane, laptop as GPU-only agent ([runbook](docs/runbooks/add-mini-pc-control-plane.md) ready, mini PC not bought yet)
 

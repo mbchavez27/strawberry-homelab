@@ -152,6 +152,22 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
 - Frigate 0.18.3 disables go2rtc's `${VAR}` expansion in stream sources; use Frigate's `{FRIGATE_*}` substitution for RTSP credentials.
 - NVDEC needs `NVIDIA_DRIVER_CAPABILITIES` to include `video`; set explicitly on the Frigate container.
 
+## 14. Frigate deployed (camera off)
+
+- User ran `06-frigate-storage.sh` (246 GB ext4 at `/srv/frigate`) and `07-frigate-model.sh` (`yolov9-s-320.onnx` + `yolo.onnx` symlink).
+- No camera access yet: `cam1` set to `enabled: false`, Secret `frigate-cameras` created in-cluster with placeholder values
+  (replace with `scripts/frigate-camera-secret.sh`).
+- `kubectl apply -k k8s/apps/frigate`: pod Running in ~1 min after the image pull (~5 min total), no restarts.
+- Verified: ONNX detector 10 ms/inference on the GPU (158 MiB VRAM), UI :8971 200 on Tailscale + LAN IPs,
+  Prometheus target `frigate-internal` up, Homepage Frigate widget returns stats, logs in Asia/Manila time.
+- Face models (facedet, arcface, landmarkdet) download from GitHub on first start into `/config/model_cache`.
+
+**Gotchas**
+
+- Frigate idles at ~1.5 GiB RAM even without cameras (face-recognition + embeddings). Node has ~1.9 GiB available afterwards.
+  If RAM gets tight with cameras: `face_recognition.model_size: small` (CPU, lighter) or swap dcgm-exporter for a lighter exporter.
+- go2rtc logs `lookup CAM1_IP ... no such host` while the placeholder stream is in the config; harmless until cameras are filled in.
+
 ## Notes
 
 - Staying on 24.04 LTS for now; ignoring the `do-release-upgrade` prompt for 26.04 until NVIDIA/CUDA support is confirmed there.
