@@ -1,26 +1,24 @@
-# Runbook: mini PC as control plane, laptop as GPU-only agent
+# Runbook: mini PC as swarm manager, laptop as GPU worker
 
-**Status:** prepared 2026-12-05, not run yet (no mini PC). The `server` and `gpu-agent` roles of
-`scripts/05-k3s.sh` have only been checked with `bash -n` and by reading the script. The first real run
-happens here; log it in `docs/sessions/`.
+**Status:** rewritten for Docker Swarm on 2026-12-13; not run yet (no mini PC). The `join` role of `scripts/05-swarm.sh`
+has only been checked with `bash -n`. The first real run happens here; log it in `docs/sessions/`.
 
 ## Target
 
-| Node | k3s role | Config parts (`config/k3s/`) | Runs |
+| Node | Swarm role | Labels | Runs |
 |---|---|---|---|
-| Mini PC | `server` (control plane) | `common.yaml` + tls-san | API server, coredns, metrics-server, storage, non-GPU apps (dashboard) |
-| Laptop `maxysstrawberry-gpu-cluster` | `gpu-agent` | `gpu.yaml` + `gpu-agent-taint.yaml` | Only pods that tolerate `nvidia.com/gpu` (device plugin, CCTV face recognition) |
+| Mini PC | manager (leader) | none | Portainer, Prometheus, Grafana, Homepage, socket proxy (everything constrained to `node.role == manager`), node-exporter, cAdvisor, Portainer agent |
+| Laptop `maxysstrawberry-gpu-cluster` | worker | `gpu=true` | Frigate, dcgm-exporter (`node.labels.gpu == true`), node-exporter, cAdvisor, Portainer agent |
 
-k3s can't turn a server into an agent in place, so the laptop is **uninstalled and rejoined**.
-`k3s-uninstall.sh` deletes `/var/lib/rancher/k3s`, which includes all cluster state and local-path volumes.
+Nothing is reinstalled. The laptop is demoted in place with `docker node demote`. The only thing that has to move is data in
+**named volumes** (Portainer, Prometheus, Grafana), which is node-local.
+
+Two managers give no fault tolerance (Raft needs 3 for that), so the end state has **one** manager: the mini PC.
 
 ## Before you start
 
-- [ ] Everything running on the cluster is in `k8s/` (or deployed by Flux from this repo). Anything applied by hand is lost.
-- [ ] Optional: export Grafana dashboards/alert rules you made in the UI (Prometheus history is lost; it's only 7 days anyway).
-- [ ] Back up local-path volume data from the laptop if any workload stores data:
-      `sudo tar czf ~/k3s-storage-backup.tgz -C /var/lib/rancher/k3s storage`
-- [ ] Decide where persistent data (CCTV recordings) will live: the mini PC's disk or NFS, **not** the GPU laptop.
+- [ ] Everything running is in `stacks/` and deployed with `scripts/deploy.sh`. Anything created by hand in Portainer is lost on redeploy.
+- [ ] Optional: export Grafana alert rules and dashboards made in the UI. Prometheus history (7 days) can be dropped or moved (step 4).
 
 ## 1. Prepare the mini PC
 
@@ -28,70 +26,77 @@ k3s can't turn a server into an agent in place, so the laptop is **uninstalled a
 2. Clone this repo, then:
    ```bash
    sudo ./scripts/01-base.sh        # the lid/Wi-Fi bits are harmless on a mini PC
+   sudo ./scripts/03-docker-gpu.sh  # Docker. The NVIDIA toolkit part fails without a GPU: install Docker only (curl -fsSL https://get.docker.com | sh; usermod -aG docker $USER)
    sudo ./scripts/04-tailscale.sh   # note its 100.x IP: tailscale ip -4
    ```
-   Skip `02-nvidia-driver.sh` and `03-docker-gpu.sh` (no GPU). Install the SSH key and copy `config/ssh/10-hardening.conf` the same way as on the laptop.
+   Skip `02-nvidia-driver.sh`. Install the SSH key and copy `config/ssh/10-hardening.conf` the same way as on the laptop.
 
-## 2. Install the k3s server on the mini PC
+## 2. Join the mini PC as a manager
 
+On the laptop (current manager):
 ```bash
-sudo ./scripts/05-k3s.sh server
+docker swarm join-token -q manager       # secret: don't paste it into the repo, issues or chat logs
+```
+On the mini PC:
+```bash
+SWARM_JOIN_TOKEN=<token> SWARM_MANAGER=100.111.95.48 ./scripts/05-swarm.sh join
+docker node ls                           # both nodes, both managers ("Reachable" / "Leader")
 ```
 
-At the end it prints the join command, including the token (from `/var/lib/rancher/k3s/server/node-token`).
-**The token is a secret: don't paste it into the repo, issues or chat logs.**
+## 3. Keep stateful services from moving before their data does
 
-## 3. Move the laptop over
-
-On the laptop:
-
+On the mini PC:
 ```bash
-sudo /usr/local/bin/k3s-uninstall.sh
-sudo K3S_URL=https://<mini-pc-tailscale-ip>:6443 K3S_TOKEN=<token> ./scripts/05-k3s.sh gpu-agent
+docker node update --availability drain <mini-pc-hostname>   # nothing lands on it yet
 ```
 
-Docker, the NVIDIA driver and the Container Toolkit are untouched. Also remove the old `~/.kube/config` on the laptop
-(and the `KUBECONFIG` line in `~/.bashrc` if you won't run kubectl there).
+## 4. Move the named volumes
 
-## 4. Verify and redeploy (on the mini PC)
-
+For each of `portainer_data`, `monitoring_prometheus`, `monitoring_grafana`:
 ```bash
-kubectl get nodes -L gpu                 # laptop Ready, gpu=true
-kubectl describe node maxysstrawberry-gpu-cluster | grep Taints   # nvidia.com/gpu=present:NoSchedule
-./scripts/k3s-gpu-smoke-test.sh          # nvidia-smi from a pod on the laptop
-kubectl apply -k k8s/apps/headlamp       # dashboard (lands on the mini PC: no GPU toleration)
-kubectl apply -k k8s/apps/homepage       # landing page; first update the IPs (below)
-# monitoring: recreate the grafana-admin Secret first (README "Grafana"), then:
-kubectl apply -k k8s/apps/monitoring     # Prometheus/Grafana land on the mini PC; dcgm-exporter on the laptop (gpu=true + toleration)
-kubectl apply -k k8s/...                 # re-apply other workloads (or bootstrap Flux)
+# laptop: stop the service, then archive the volume
+docker service scale portainer_portainer=0 monitoring_prometheus=0 monitoring_grafana=0
+for v in portainer_data monitoring_prometheus monitoring_grafana; do
+  docker run --rm -v $v:/v:ro -v "$PWD":/out alpine tar czf /out/$v.tgz -C /v .
+done
+# copy the .tgz files to the mini PC (scp over Tailscale), then on the mini PC:
+for v in portainer_data monitoring_prometheus monitoring_grafana; do
+  docker volume create $v && docker run --rm -v $v:/v -v "$PWD":/in alpine tar xzf /in/$v.tgz -C /v
+done
 ```
 
-Restore any backed-up volume data into the new storage location.
+## 5. Hand over the manager role
 
-## 5. Mac
+```bash
+# mini PC
+docker node update --availability active <mini-pc-hostname>
+docker node demote maxysstrawberry-gpu-cluster
+docker node ls                           # mini PC Leader, laptop worker, still Ready, label gpu=true kept
+cd ~/strawberry-homelab && ./scripts/deploy.sh all   # services constrained to managers now run on the mini PC
+```
+Check the label: `docker node inspect maxysstrawberry-gpu-cluster --format '{{.Spec.Labels}}'` → `map[gpu:true]`.
+Run deploys from the mini PC from now on (only managers can deploy).
 
-Homepage: replace `100.111.95.48` / `192.168.5.116` with the mini PC's IPs in `k8s/apps/homepage/config/services.yaml`
-and in `HOMEPAGE_ALLOWED_HOSTS` (`deployment.yaml`), then re-apply.
+## 6. Verify
 
-The dashboard moves to `http://<mini-pc-ip>:4466`, with a new token (the cluster is new). Copy `~/.kube/config` from the mini PC and change `server:` to `https://<mini-pc-tailscale-ip>:6443`.
+```bash
+docker service ls                        # all N/N
+docker service ps frigate_frigate monitoring_dcgm-exporter   # on the laptop
+./scripts/swarm-gpu-smoke-test.sh        # nvidia-smi from the laptop
+```
+Ports are published through the swarm routing mesh, so `:80`, `:3000`, `:8971` and `:9443` answer on **both** nodes' IPs.
 
-## 6. Repo updates after the move
+## 7. Repo updates after the move
 
-- README: Node table (two nodes), architecture diagram (replace the current one with the target diagram), Status checkbox.
-- `docs/setup-log.md` + a session log for the day.
+- Homepage: change the `href` IPs in `stacks/homepage/config/services.yaml` and `HOMEPAGE_ALLOWED_HOSTS` if you want the mini PC's IPs
+  (either node works because of the routing mesh), then `./scripts/deploy.sh homepage`.
+- README: Node table (two nodes), architecture diagram, Status checkbox. `docs/setup-log.md` + a session log for the day.
 
 ## Gotchas
 
-- **Frigate stays on the laptop** (it needs the GPU; nodeSelector gpu=true + toleration). Its data at `/srv/frigate` is on its own LV,
-  outside `/var/lib/rancher`, so `k3s-uninstall.sh` doesn't touch recordings or the face library. Recreate the `frigate-cameras`
-  Secret on the new cluster (`./scripts/frigate-camera-secret.sh`) before `kubectl apply -k k8s/apps/frigate`.
-
-- `node-label` / `node-taint` in the k3s config apply **only at first registration**. To change them later, use
-  `kubectl label` / `kubectl taint`, not the config file.
-- Agents join via the server's **Tailscale IP**, which stays stable even if DHCP changes. Pod-to-pod traffic (flannel vxlan, UDP 8472)
-  goes over the LAN, between the nodes' LAN IPs. Both machines must be on the same LAN, or set `flannel-iface: tailscale0` on both.
-- Every GPU workload needs `nodeSelector: {gpu: "true"}` **and** the `nvidia.com/gpu` toleration. Copy the block from
-  `k8s/tests/gpu-smoke-test.yaml`. Without the toleration, the pod will sit in Pending once the taint exists.
-- If ufw is enabled on either node, `05-k3s.sh` opens 8472/udp and 10250/tcp from `LAN_CIDR` (default `192.168.5.0/24`),
-  plus 6443 on the server.
-- Rollback: on the laptop, `sudo /usr/local/bin/k3s-agent-uninstall.sh && sudo ./scripts/05-k3s.sh single`.
+- **Frigate stays on the laptop**: it needs the GPU and its data is the `/srv/frigate` LV there. Its constraint is `node.labels.gpu == true`.
+- Swarm traffic goes over Tailscale: control plane on 2377/tcp, gossip on 7946/tcp+udp, overlay VXLAN on 4789/udp. The `homelab` network
+  uses MTU 1200 to fit VXLAN inside Tailscale's 1280. If ufw is on, allow those ports on `tailscale0`.
+- The routing mesh publishes ports on every node and bypasses ufw (Docker manages its own iptables rules).
+- Rollback: on the mini PC, `docker node promote maxysstrawberry-gpu-cluster`, then `docker swarm leave --force` on the mini PC
+  and `docker node rm <mini-pc-hostname>` on the laptop.

@@ -1,0 +1,44 @@
+# Portainer CE: web UI for the swarm (stacks, services, containers, logs, console, volumes).
+# Replaces Headlamp. https://<node-ip>:9443 (self-signed cert); create the admin user within 5 minutes
+# of the first start, or Portainer locks setup until it is restarted.
+#
+# Stacks are deployed from git by ./scripts/deploy.sh and show up in Portainer as "limited" (external)
+# stacks: you can inspect, scale, restart and read logs, but git stays the source of truth.
+services:
+  agent:
+    image: portainer/agent:2.45.5
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/volumes:/var/lib/docker/volumes
+    networks: [agent]
+    deploy:
+      mode: global            # one per node, so Portainer sees every node's containers
+      placement:
+        constraints: [node.platform.os == linux]
+      resources:
+        limits: { memory: 64M }
+
+  portainer:
+    image: portainer/portainer-ce:2.45.5
+    command: -H tcp://tasks.agent:9001 --tlsskipverify
+    ports:
+      - "9443:9443"           # UI (HTTPS)
+    volumes:
+      - data:/data
+    networks: [agent]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == manager]   # data volume is node-local
+      resources:
+        limits: { memory: 192M }
+
+networks:
+  agent:
+    driver: overlay
+    attachable: true
+    driver_opts:
+      com.docker.network.driver.mtu: "1200"   # VXLAN over Tailscale (MTU 1280)
+
+volumes:
+  data:

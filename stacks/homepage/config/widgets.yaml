@@ -1,0 +1,13 @@
+# Host CPU / RAM / disk / temperature (Homepage reads the host's /proc; numbers are for the node it runs on).
+- resources:
+    label: maxysstrawberry-gpu-cluster
+    cpu: true
+    memory: true
+    cputemp: true
+    uptime: true
+    disk: /
+- datetime:
+    text_size: md
+    format:
+      dateStyle: medium
+      timeStyle: short

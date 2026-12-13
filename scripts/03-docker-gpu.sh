@@ -16,7 +16,9 @@ echo 'deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] h
 apt update
 apt install -y nvidia-container-toolkit
 
-nvidia-ctk runtime configure --runtime=docker
+# Default runtime nvidia: swarm services have no --gpus flag, so GPU containers get the GPU through
+# this runtime + NVIDIA_VISIBLE_DEVICES=all (see stacks/frigate/compose.yaml).
+nvidia-ctk runtime configure --runtime=docker --set-as-default
 nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
 systemctl restart docker
 

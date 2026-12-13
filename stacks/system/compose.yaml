@@ -1,0 +1,29 @@
+# Shared plumbing for the other stacks. Deploy first: ./scripts/deploy.sh system
+#
+# socket-proxy: read-only, filtered Docker API for Homepage (container status) and Prometheus
+# (service discovery), so neither gets the raw docker.sock. Reachable only on the "homelab"
+# overlay network as http://system_socket-proxy:2375, never published on a host port.
+services:
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    environment:
+      # Read-only (POST=0 is the default). Only the endpoints Homepage and Prometheus need.
+      CONTAINERS: 1
+      SERVICES: 1
+      TASKS: 1
+      NODES: 1
+      NETWORKS: 1
+      INFO: 1
+      VERSION: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [homelab]
+    deploy:
+      placement:
+        constraints: [node.role == manager]   # the services/tasks/nodes API only answers on managers
+      resources:
+        limits: { memory: 64M }
+
+networks:
+  homelab:
+    external: true   # created by scripts/05-swarm.sh

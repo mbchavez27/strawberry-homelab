@@ -1,0 +1,31 @@
+# dcgm-exporter 4.10 config, taken from the Helm chart this replaced (k8s enrichment off).
+metrics:
+- enrichment:
+    container: false
+    dra: false
+    hpc_jobs: false
+    kubernetes: false
+  every: 30s
+  file: /etc/dcgm-exporter/homelab/default-counters.csv
+  name: default
+observability:
+  metrics:
+    enabled: false
+outputs:
+  prometheus:
+    listen: :9400
+    schema: dcgm/v1
+    type: prometheus
+server:
+  listen_health: :9401
+  max_concurrent_scrapes: 16
+sources:
+  dcgm:
+    detect_mig_changes:
+      enabled: true
+      every: 10s
+    hostengine_unreachable_timeout: 5m
+    watch:
+      max_keep_age: 10m
+      max_keep_samples: 0
+version: 2

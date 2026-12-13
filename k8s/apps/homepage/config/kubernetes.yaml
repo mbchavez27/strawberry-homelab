@@ -1,2 +1,0 @@
-# Homepage runs in-cluster and uses its ServiceAccount (rbac.yaml).
-mode: cluster

@@ -1,0 +1,32 @@
+# Homepage landing page on :80. Config files in ./config are swarm configs; their names carry a
+# hash of the folder (CONFIG_HASH, set by ./scripts/deploy.sh), so an edited file rolls the service.
+#   ./scripts/deploy.sh homepage
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v2.9.1
+    ports:
+      - "80:3000"
+    environment:
+      # Host headers Homepage will answer to (port 80, so no :port suffix).
+      HOMEPAGE_ALLOWED_HOSTS: "100.111.95.48,192.168.5.116,maxysstrawberry-gpu-cluster,localhost:3000"
+    configs:
+      - { source: settings,  target: /app/config/settings.yaml }
+      - { source: services,  target: /app/config/services.yaml }
+      - { source: widgets,   target: /app/config/widgets.yaml }
+      - { source: bookmarks, target: /app/config/bookmarks.yaml }
+      - { source: docker,    target: /app/config/docker.yaml }
+    networks: [homelab]
+    deploy:
+      resources:
+        limits: { memory: 256M }
+
+configs:
+  settings:  { name: "homepage_settings_${CONFIG_HASH:?run via scripts/deploy.sh}",  file: ./config/settings.yaml }
+  services:  { name: "homepage_services_${CONFIG_HASH:?run via scripts/deploy.sh}",  file: ./config/services.yaml }
+  widgets:   { name: "homepage_widgets_${CONFIG_HASH:?run via scripts/deploy.sh}",   file: ./config/widgets.yaml }
+  bookmarks: { name: "homepage_bookmarks_${CONFIG_HASH:?run via scripts/deploy.sh}", file: ./config/bookmarks.yaml }
+  docker:    { name: "homepage_docker_${CONFIG_HASH:?run via scripts/deploy.sh}",    file: ./config/docker.yaml }
+
+networks:
+  homelab:
+    external: true

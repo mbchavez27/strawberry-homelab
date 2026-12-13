@@ -1,0 +1,6 @@
+# Live status for service tiles comes from the swarm, via the read-only socket proxy (stacks/system).
+# In services.yaml: server: swarm, container: <stack>_<service> (e.g. frigate_frigate).
+swarm:
+  host: system_socket-proxy
+  port: 2375
+  swarm: true

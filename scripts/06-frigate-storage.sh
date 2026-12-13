@@ -3,7 +3,7 @@
 #
 # Ubuntu's installer gave / only 100 GB of the 477 GB NVMe; the rest of ubuntu-vg is unallocated.
 # Recordings get their own LV so a full recordings disk can never fill the OS disk.
-# Lives outside /var/lib/rancher, so it survives k3s-uninstall.sh (mini PC move).
+# Lives outside Docker's own directories, so it survives Docker reinstalls; Frigate bind-mounts it.
 #
 #   sudo ./scripts/06-frigate-storage.sh            # 250G
 #   sudo SIZE=300G ./scripts/06-frigate-storage.sh

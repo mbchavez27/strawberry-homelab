@@ -1,0 +1,10 @@
+# Dashboards from git (stacks/monitoring/dashboards/*.json, mounted as swarm configs).
+# To add one: drop the JSON in that folder, add a config + mount in compose.yaml, redeploy.
+apiVersion: 1
+providers:
+  - name: homelab
+    folder: Homelab
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

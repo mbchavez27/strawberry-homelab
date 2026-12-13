@@ -4,7 +4,7 @@
 #
 #   ./scripts/07-frigate-model.sh                         # yolov9-s, 320 px -> /srv/frigate/config/model_cache/yolo.onnx
 #   MODEL_SIZE=t OUT=/some/dir ./scripts/07-frigate-model.sh
-# Model sizes: t s m c e. If you change IMG_SIZE, also change model.width/height in k8s/apps/frigate/config/config.yml.
+# Model sizes: t s m c e. If you change IMG_SIZE, also change model.width/height in stacks/frigate/config/config.yml.
 set -euo pipefail
 MODEL_SIZE="${MODEL_SIZE:-s}"
 IMG_SIZE="${IMG_SIZE:-320}"

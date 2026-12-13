@@ -1,0 +1,44 @@
+# Add a service: copy a block, set href (Tailscale IP), and server/container for live status,
+# then: ./scripts/deploy.sh homepage
+# `container` is the swarm service name, <stack>_<service>. Internal URLs use the same names on the
+# "homelab" overlay network.
+- Cluster:
+    - Portainer:
+        icon: portainer.png
+        href: https://100.111.95.48:9443
+        description: Swarm UI (stacks, services, containers, logs)
+        server: swarm
+        container: portainer_portainer
+    - Grafana:
+        icon: grafana.png
+        href: http://100.111.95.48:3000
+        description: Metrics, GPU, temps, 7-day history, alerts
+        server: swarm
+        container: monitoring_grafana
+        siteMonitor: http://monitoring_grafana:3000/api/health
+
+# Frigate shows "Down"/no stats until its bring-up is finished (cameras + storage + model).
+- CCTV:
+    - Frigate:
+        icon: frigate.png
+        href: http://100.111.95.48:8971
+        description: Cameras, recordings, face recognition
+        server: swarm
+        container: frigate_frigate
+        siteMonitor: http://frigate_frigate:5000/api/version
+        widget:
+          type: frigate
+          url: http://frigate_frigate:5000
+          enableRecentEvents: true
+
+# Not deployed yet. Move into "Cluster" (or a new group) with href/server/container when they are.
+- Planned:
+    - MinIO:
+        icon: minio.png
+        description: Planned · S3 object storage
+    - MLflow:
+        icon: mlflow.png
+        description: Planned · experiment tracking
+    - AI platform:
+        icon: mdi-robot-outline
+        description: Planned

@@ -1,0 +1,140 @@
+# Prometheus + Grafana + node-exporter + cAdvisor + NVIDIA dcgm-exporter.
+#   ./scripts/deploy.sh monitoring
+# Grafana: http://<node-ip>:3000, user admin, password in the docker secret grafana_admin_password
+# (created once by hand, never in git; see README "Grafana").
+#
+# Scraping: Prometheus discovers swarm tasks through the socket proxy (stacks/system). Any service on the
+# "homelab" network with deploy labels prometheus.scrape=true + prometheus.port (+ optional prometheus.path)
+# is scraped, in any stack. Frigate uses this too.
+x-scrape: &scrape
+  prometheus.scrape: "true"
+
+services:
+  prometheus:
+    image: quay.io/prometheus/prometheus:v3.16.0-distroless
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=4GB
+    configs:
+      - { source: prometheus, target: /etc/prometheus/prometheus.yml }
+    volumes:
+      - prometheus:/prometheus
+    networks: [homelab]
+    deploy:
+      placement:
+        constraints: [node.role == manager]   # data volume is node-local
+      resources:
+        limits: { memory: 1G }
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      # Login lands here. A "home dashboard" saved in the UI (org/user preferences) overrides this.
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/homelab-overview.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    secrets: [grafana_admin_password]
+    configs:
+      - { source: datasources,      target: /etc/grafana/provisioning/datasources/prometheus.yaml }
+      - { source: dashboard-folder, target: /etc/grafana/provisioning/dashboards/homelab.yaml }
+      - { source: dash-overview,    target: /etc/grafana/dashboards/homelab-overview.json }
+      - { source: dash-dcgm,        target: /etc/grafana/dashboards/nvidia-dcgm.json }
+      - { source: dash-node,        target: /etc/grafana/dashboards/node-exporter-full.json }
+      - { source: dash-cadvisor,    target: /etc/grafana/dashboards/cadvisor.json }
+    volumes:
+      - grafana:/var/lib/grafana
+    networks: [homelab]
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+      resources:
+        limits: { memory: 384M }
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.13.1-distroless
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/host/root
+      - --path.udev.data=/host/root/run/udev/data
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/docker/.+|var/lib/docker/.+)($$|/)
+      - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$$
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro,rslave
+    networks: [homelab]
+    deploy:
+      mode: global
+      labels: { <<: *scrape, prometheus.port: "9100" }
+      resources:
+        limits: { memory: 96M }
+
+  # Per-container CPU/RAM (replaces kube-state-metrics + kubelet cAdvisor). Only the swarm labels are kept.
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=30s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.stack.namespace,com.docker.swarm.service.name,com.docker.swarm.node.id
+      - --disable_metrics=percpu,sched,tcp,udp,advtcp,hugetlb,referenced_memory,cpu_topology,resctrl,process,cpuset,memory_numa
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    networks: [homelab]
+    deploy:
+      mode: global
+      labels: { <<: *scrape, prometheus.port: "8080" }
+      resources:
+        limits: { memory: 320M }
+
+  # GPU nodes only. Sees the GPU through Docker's default runtime (nvidia) + NVIDIA_VISIBLE_DEVICES.
+  dcgm-exporter:
+    image: nvcr.io/nvidia/k8s/dcgm-exporter:4.10.0
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      DCGM_EXPORTER_CONFIG_FILE: /etc/dcgm-exporter/homelab/config.yaml
+    cap_add: [SYS_ADMIN]
+    configs:
+      - { source: dcgm-config,   target: /etc/dcgm-exporter/homelab/config.yaml }
+      - { source: dcgm-counters, target: /etc/dcgm-exporter/homelab/default-counters.csv }
+    networks: [homelab]
+    deploy:
+      mode: global
+      placement:
+        constraints: [node.labels.gpu == true]
+      labels: { <<: *scrape, prometheus.port: "9400" }
+      resources:
+        limits: { memory: 512M }
+
+secrets:
+  grafana_admin_password:
+    external: true
+
+configs:
+  prometheus:       { name: "monitoring_prometheus_${CONFIG_HASH:?run via scripts/deploy.sh}",  file: ./prometheus.yml }
+  datasources:      { name: "monitoring_datasources_${CONFIG_HASH:?}",   file: ./grafana/datasources.yaml }
+  dashboard-folder: { name: "monitoring_dash_folder_${CONFIG_HASH:?}",   file: ./grafana/dashboards.yaml }
+  dash-overview:    { name: "monitoring_dash_overview_${CONFIG_HASH:?}", file: ./dashboards/homelab-overview.json }
+  dash-dcgm:        { name: "monitoring_dash_dcgm_${CONFIG_HASH:?}",     file: ./dashboards/nvidia-dcgm.json }
+  dash-node:        { name: "monitoring_dash_node_${CONFIG_HASH:?}",     file: ./dashboards/node-exporter-full.json }
+  dash-cadvisor:    { name: "monitoring_dash_cadvisor_${CONFIG_HASH:?}", file: ./dashboards/cadvisor.json }
+  dcgm-config:      { name: "monitoring_dcgm_config_${CONFIG_HASH:?}",   file: ./dcgm/config.yaml }
+  dcgm-counters:    { name: "monitoring_dcgm_counters_${CONFIG_HASH:?}", file: ./dcgm/default-counters.csv }
+
+volumes:
+  prometheus:
+  grafana:
+
+networks:
+  homelab:
+    external: true

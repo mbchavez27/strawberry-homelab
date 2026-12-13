@@ -168,6 +168,27 @@ Fresh Ubuntu Server install had no network (`Temporary failure resolving 'archiv
   If RAM gets tight with cameras: `face_recognition.model_size: small` (CPU, lighter) or swap dcgm-exporter for a lighter exporter.
 - go2rtc logs `lookup CAM1_IP ... no such host` while the placeholder stream is in the config; harmless until cameras are filled in.
 
+## 15. k3s replaced by Docker Swarm + Portainer
+
+- Every workload moved from `k8s/` manifests to swarm stacks in `stacks/`, deployed with `scripts/deploy.sh`; Portainer CE on :9443 replaces Headlamp.
+- Docker's default runtime is now `nvidia` (swarm services have no `--gpus`); GPU services use `NVIDIA_VISIBLE_DEVICES=all` + constraint
+  `node.labels.gpu == true`. The GPU is shared by all containers (no time-slicing needed).
+- Swarm advertises on the Tailscale IP; the `homelab` overlay network has MTU 1200 to fit VXLAN in Tailscale's 1280.
+- `k3s-uninstall.sh` removed k3s, its kubectl and `/var/lib/rancher/k3s`. `/srv/frigate` (separate LV) was untouched.
+- Monitoring: kube-prometheus-stack replaced by plain Prometheus + Grafana + node-exporter + cAdvisor + dcgm-exporter. Prometheus finds
+  targets with `dockerswarm_sd_configs` through the read-only socket proxy and scrapes services that carry `prometheus.*` deploy labels.
+- Session log: `docs/sessions/2026-12-13-swarm-migration.md`.
+
+**Gotchas**
+
+- Swarm configs can't be updated in place: `deploy.sh` names them `<stack>_<name>_<hash of stack folder>` and deletes the old ones.
+- `$` in compose command arguments must be written `$$` (compose interpolation), e.g. node-exporter's regex flags.
+- Docker secrets can't be read back: the Grafana password is printed once; reset with `grafana cli admin reset-admin-password`.
+- Frigate reads `/run/secrets/FRIGATE_*` files as `{FRIGATE_*}` variables (`frigate/config/env.py`), so swarm secrets work without env vars.
+- Homepage v2.9 status API is `/api/docker/statuses?server=swarm`; without `server` it falls back to the local socket and errors (harmless).
+- `sudo` can't prompt through Claude Code's `!` prefix; run sudo steps in your own SSH terminal.
+- The Frigate image pull (~several GB) failed once with `failed to send write: EOF`; a retry worked.
+
 ## Notes
 
 - Staying on 24.04 LTS for now; ignoring the `do-release-upgrade` prompt for 26.04 until NVIDIA/CUDA support is confirmed there.
