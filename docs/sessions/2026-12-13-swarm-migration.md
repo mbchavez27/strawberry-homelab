@@ -14,4 +14,5 @@
 - RAM: available went from ~1.6 GiB (k3s + workloads) to ~3.1 GiB (swarm + same workloads). Per stack (working set): frigate ~2.2 GiB
   (~1.6 GiB anon, rest page cache), monitoring ~1.0 GiB (dcgm-exporter 430 MiB, grafana 310 MiB), homepage 160 MiB, portainer 70 MiB, socket proxy 27 MiB.
 - Fix during deploy: cAdvisor sat at 188/192 MiB right after start; limit raised to 320M (settles ~60 MiB).
+- Frigate paused afterwards (`replicas: 0`, everything kept) to free RAM until there are cameras: available RAM ~3.1 → ~4.9 GiB, GPU idle.
 - Next: Portainer admin user (first visit, within 5 min of start or restart the service), cameras, faces.

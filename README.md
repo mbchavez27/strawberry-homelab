@@ -63,7 +63,7 @@ flowchart LR
                     exp["node-exporter · cAdvisor<br/>dcgm-exporter (GPU)"]
                 end
                 subgraph st_fr["stack: frigate"]
-                    cctv["Frigate 0.18.3 (CCTV + faces)<br/>:8971<br/>camera off until access"]
+                    cctv["Frigate 0.18.3 (CCTV + faces)<br/>:8971<br/>paused (replicas 0)"]
                 end
                 dash["Research dashboard"]:::planned
             end
@@ -177,12 +177,16 @@ It replaces Headlamp from the k3s days.
 - Prometheus UI (not exposed): `docker run --rm -it --network homelab -p 127.0.0.1:9090:9090 alpine/socat tcp-listen:9090,fork,reuseaddr tcp:monitoring_prometheus:9090`
   then http://localhost:9090 on the node (or tunnel it over SSH).
 
-## CCTV: Frigate (running, no camera yet)
+## CCTV: Frigate (paused, no camera yet)
 
 [Frigate](https://frigate.video) 0.18.3 NVR with GPU object detection (YOLOv9-s on the RTX 3050), NVDEC decoding and built-in **face recognition**.
 **Open http://100.111.95.48:8971** (Tailscale) or http://192.168.5.116:8971 (home Wi-Fi), log in as `admin`.
 Deployed from [stacks/frigate/](stacks/frigate/) with **cam1 switched off** (`enabled: false`) and placeholder camera secrets
 until there is access to the cameras.
+
+**Paused since 2026-12-13** (`replicas: 0` in `compose.yaml`) to free ~1.6 GiB RAM while there are no cameras. The stack, config, secrets and
+`/srv/frigate` data are all kept. To turn it back on: set `replicas: 1` in [stacks/frigate/compose.yaml](stacks/frigate/compose.yaml), then
+`./scripts/deploy.sh frigate`. Plan for its RAM: ~1.6 GiB idle plus page cache; consider raising the 2560M limit to 3G once cameras are on.
 
 First admin password (printed once on first start; change it in the UI under Settings → Users). Users live in `/srv/frigate/config/frigate.db`,
 so they survive redeploys:
@@ -224,7 +228,7 @@ Fresh install order: `sudo ./scripts/06-frigate-storage.sh`, `./scripts/07-friga
 - [x] Homepage landing page (`http://<node-ip>`)
 - [x] Monitoring: Prometheus + Grafana + node-exporter + cAdvisor + GPU exporter (`http://<node-ip>:3000`)
 - [ ] Grafana alerts to a phone/chat contact point
-- [x] Frigate deployed (GPU detector, 250 GB storage LV, UI :8971, Homepage tile, Prometheus scrape)
+- [x] Frigate deployed (GPU detector, 250 GB storage LV, UI :8971, Homepage tile, Prometheus scrape); paused until cameras
 - [ ] CCTV cameras connected (waiting on camera access: brand/model, IPs, RTSP login)
 - [ ] Face recognition enrolled (Face Library photos per family member)
 - [ ] Research-team dashboard

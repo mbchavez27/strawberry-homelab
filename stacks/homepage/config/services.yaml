@@ -17,7 +17,7 @@
         container: monitoring_grafana
         siteMonitor: http://monitoring_grafana:3000/api/health
 
-# Frigate shows "Down"/no stats until its bring-up is finished (cameras + storage + model).
+# Frigate is paused (replicas: 0) until the cameras are available, so its tile shows 0/0 and no stats.
 - CCTV:
     - Frigate:
         icon: frigate.png

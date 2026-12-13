@@ -41,7 +41,9 @@ services:
     stop_grace_period: 30s
     networks: [homelab]
     deploy:
-      replicas: 1
+      # PAUSED 2026-12-13 to free RAM (~1.6 GiB) until the cameras are available. Everything else is kept
+      # (config, secrets, /srv/frigate data). To turn it back on: set replicas: 1, ./scripts/deploy.sh frigate
+      replicas: 0
       placement:
         constraints: [node.labels.gpu == true]   # GPU + the /srv/frigate LV
       update_config:
