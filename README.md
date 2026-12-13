@@ -234,11 +234,12 @@ Fresh install order: `sudo ./scripts/06-frigate-storage.sh`, `./scripts/07-friga
 - [ ] Face recognition enrolled (Face Library photos per family member)
 - [ ] Research-team dashboard
 - [ ] Mini PC as swarm manager, laptop as GPU worker ([runbook](docs/runbooks/add-mini-pc-control-plane.md) ready, mini PC not bought yet)
+- [ ] Ansible for host setup + the mini PC move ([plan](docs/plans/ansible-mini-pc.md), not started)
 
 ## Layout
 
 ```
-docs/       setup log, per-session logs (docs/sessions/), step-by-step runbooks (docs/runbooks/)
+docs/       setup log, per-session logs (docs/sessions/), runbooks (docs/runbooks/), plans not built yet (docs/plans/)
 config/     host config files as deployed (secrets replaced with placeholders)
 stacks/     one folder per swarm stack: compose.yaml + its config files
 scripts/    idempotent setup scripts, run in order; deploy.sh deploys stacks
@@ -271,6 +272,7 @@ sudo ./scripts/06-frigate-storage.sh    # 250 GB LV at /srv/frigate for CCTV
 ## Scaling: mini PC as manager
 
 Not built yet. Runbook: [docs/runbooks/add-mini-pc-control-plane.md](docs/runbooks/add-mini-pc-control-plane.md).
+Planned automation: [docs/plans/ansible-mini-pc.md](docs/plans/ansible-mini-pc.md) (Ansible from the Mac: one playbook builds a node, one does the move).
 Unlike k3s, nothing is reinstalled: the mini PC joins as a manager, the laptop is demoted to a worker in place, and stateful services move with their data.
 
 ```mermaid

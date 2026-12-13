@@ -1,6 +1,6 @@
 # Runbook: mini PC as swarm manager, laptop as GPU worker
 
-**Status:** rewritten for Docker Swarm on 2026-12-13; not run yet (no mini PC). The `join` role of `scripts/05-swarm.sh`
+**Status:** rewritten for Docker Swarm on 2026-12-13; not run yet (no mini PC). Planned to be automated with Ansible: [docs/plans/ansible-mini-pc.md](../plans/ansible-mini-pc.md). The `join` role of `scripts/05-swarm.sh`
 has only been checked with `bash -n`. The first real run happens here; log it in `docs/sessions/`.
 
 ## Target
