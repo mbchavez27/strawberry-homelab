@@ -17,19 +17,20 @@
         container: monitoring_grafana
         siteMonitor: http://monitoring_grafana:3000/api/health
 
-# Frigate is paused (replicas: 0) until the cameras are available, so its tile shows 0/0 and no stats.
+# Frigate is paused (replicas: 0) until the cameras are available. Its siteMonitor and stats widget would
+# only show errors while it's off, so they're commented out: uncomment them when you set replicas back to 1.
 - CCTV:
     - Frigate:
         icon: frigate.png
         href: http://100.111.95.48:8971
-        description: Cameras, recordings, face recognition
+        description: Paused until the cameras are set up
         server: swarm
         container: frigate_frigate
-        siteMonitor: http://frigate_frigate:5000/api/version
-        widget:
-          type: frigate
-          url: http://frigate_frigate:5000
-          enableRecentEvents: true
+        # siteMonitor: http://frigate_frigate:5000/api/version
+        # widget:
+        #   type: frigate
+        #   url: http://frigate_frigate:5000
+        #   enableRecentEvents: true
 
 # Not deployed yet. Move into "Cluster" (or a new group) with href/server/container when they are.
 - Planned:

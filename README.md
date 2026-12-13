@@ -186,7 +186,8 @@ until there is access to the cameras.
 
 **Paused since 2026-12-13** (`replicas: 0` in `compose.yaml`) to free ~1.6 GiB RAM while there are no cameras. The stack, config, secrets and
 `/srv/frigate` data are all kept. To turn it back on: set `replicas: 1` in [stacks/frigate/compose.yaml](stacks/frigate/compose.yaml), then
-`./scripts/deploy.sh frigate`. Plan for its RAM: ~1.6 GiB idle plus page cache; consider raising the 2560M limit to 3G once cameras are on.
+`./scripts/deploy.sh frigate`, and uncomment the Frigate `siteMonitor` + `widget` in
+[stacks/homepage/config/services.yaml](stacks/homepage/config/services.yaml) (`./scripts/deploy.sh homepage`). Plan for its RAM: ~1.6 GiB idle plus page cache; consider raising the 2560M limit to 3G once cameras are on.
 
 First admin password (printed once on first start; change it in the UI under Settings → Users). Users live in `/srv/frigate/config/frigate.db`,
 so they survive redeploys:
